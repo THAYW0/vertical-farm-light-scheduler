@@ -253,7 +253,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </label>
           <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
           <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"></label>
-          <label>Photons reaching canopy (%)<input type="number" id="inUtil" min="10" max="100" step="1" value="90"></label>
+          <label>Target PPFD, all zones (µmol/m²/s)<input type="number" id="inPpfd" min="10" max="2000" step="10" placeholder="per zone below"></label>
         </div>
         <div class="tablewrap">
           <table class="gtable">
@@ -262,7 +262,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </table>
         </div>
         <div class="prow">
-          <p class="hint">Power = PPFD × area ÷ (efficacy × share reaching canopy). DLI = PPFD × photoperiod; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
+          <p class="hint">Target PPFD sets every zone at once; edit a zone's PPFD to override it. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -388,8 +388,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=4"></script>
-<script src="lightshift.js?v=4"></script>
+<script src="site-data.js?v=5"></script>
+<script src="lightshift.js?v=5"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -430,7 +430,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inBlocks").value = String(cfg.schedule.max_light_blocks > 1 ? 3 : 1);
     $("inFixedOn").value = cfg.schedule.baseline_lights_on;
     $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
-    $("inUtil").value = Math.round(cfg.lighting.canopy_utilization * 100);
+    $("inPpfd").value = "";
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
       <td>${esc(g.name)}</td>
       <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
@@ -449,7 +449,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     cfg.schedule.max_light_blocks = +$("inBlocks").value;
     cfg.schedule.baseline_lights_on = ($("inFixedOn").value || "06:00").slice(0, 2) + ":00";
     cfg.lighting.led_efficacy_umol_per_j = parseFloat($("inEff").value);
-    cfg.lighting.canopy_utilization = parseFloat($("inUtil").value) / 100;
+
     document.querySelectorAll("#gRows input").forEach((el) => {
       const g = cfg.groups[+el.dataset.i];
       if (el.dataset.k === "priority") g.priority = el.checked;
@@ -466,6 +466,12 @@ lightshift plan --source entsoe --sync firebase</pre>
   fillForm(base);
   $("planner").addEventListener("input", () => { clearTimeout(window.__ft); window.__ft = setTimeout(render, 150); });
   $("planner").addEventListener("change", render);
+  $("inPpfd").addEventListener("input", () => {
+    const v = $("inPpfd").value;
+    if (v === "") return;
+    document.querySelectorAll('#gRows input[data-k="ppfd"]').forEach((el) => (el.value = v));
+  });
+  $("gRows").addEventListener("input", (e) => { if (e.target.dataset.k === "ppfd") $("inPpfd").value = ""; });
   $("resetBtn").addEventListener("click", () => { fillForm(base); render(); });
 
   // explorer state
