@@ -116,3 +116,5 @@ def test_energy_charts_missing_values_raise():
 
     with pytest.raises(PriceSourceError):
         parse_energy_charts({"unix_seconds": [0, 900, 1800], "price": [1.0, None, 2.0]})
+    trailing = parse_energy_charts({"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, 2.0, None, None]})
+    assert trailing.values == (1.0, 2.0)

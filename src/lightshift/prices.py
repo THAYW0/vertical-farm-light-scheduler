@@ -259,8 +259,13 @@ def parse_energy_charts(payload: dict) -> PriceSeries:
     """Parse the energy-charts.info ``/price`` response (EUR/MWh, unix seconds)."""
     ts = payload.get("unix_seconds") or []
     vals = payload.get("price") or []
-    rows = [(t, v) for t, v in zip(ts, vals) if v is not None]
-    if len(rows) < 2 or len(rows) != len(ts):
+    # Slots that are not published yet (tomorrow before ~13:00 CET) come as null
+    # at the end; a gap in the middle is an error.
+    n = len(vals)
+    while n and vals[n - 1] is None:
+        n -= 1
+    rows = list(zip(ts[:n], vals[:n]))
+    if len(rows) < 2 or any(v is None for _, v in rows):
         raise PriceSourceError("energy-charts.info returned missing prices")
     step = rows[1][0] - rows[0][0]
     for (a, _), (b, _) in zip(rows, rows[1:]):
