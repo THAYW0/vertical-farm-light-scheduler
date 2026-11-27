@@ -120,3 +120,13 @@ def test_energy_charts_missing_values_raise():
         parse_energy_charts({"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, None, None, 2.0]}, max_gap_slots=1)
     trailing = parse_energy_charts({"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, 2.0, None, None]})
     assert trailing.values == (1.0, 2.0)
+
+
+def test_energy_charts_long_gap_kept_as_nan_when_asked():
+    import math
+
+    from lightshift.prices import parse_energy_charts
+
+    payload = {"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, None, None, 2.0]}
+    s = parse_energy_charts(payload, max_gap_slots=1, keep_long_gaps=True)
+    assert s.values[0] == 1.0 and math.isnan(s.values[1]) and math.isnan(s.values[2]) and s.values[3] == 2.0

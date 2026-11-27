@@ -255,13 +255,13 @@ def fetch_hvakosterstrommen(zone: str, day: date, session=None) -> PriceSeries:
 # --------------------------------------------------------------- energy-charts
 
 
-def parse_energy_charts(payload: dict, max_gap_slots: int = 16) -> PriceSeries:
+def parse_energy_charts(payload: dict, max_gap_slots: int = 16, keep_long_gaps: bool = False) -> PriceSeries:
     """Parse the energy-charts.info ``/price`` response (EUR/MWh, unix seconds).
 
     Slots that are not published yet come as null at the end and are dropped.
     Short gaps inside the series (up to ``max_gap_slots``, 4 h at 15 min) are
     filled by linear interpolation and reported on ``filled_slots``; longer
-    gaps raise.
+    gaps raise, or with ``keep_long_gaps`` stay as NaN for the caller to handle.
     """
     ts = list(payload.get("unix_seconds") or [])
     vals = list(payload.get("price") or [])
@@ -285,6 +285,11 @@ def parse_energy_charts(payload: dict, max_gap_slots: int = 16) -> PriceSeries:
         while vals[j] is None:
             j += 1
         if j - i > max_gap_slots:
+            if keep_long_gaps:
+                for k in range(i, j):
+                    vals[k] = float("nan")
+                i = j
+                continue
             raise PriceSourceError(f"energy-charts.info gap of {j - i} slots at {ts[i]}")
         lo, hi = vals[i - 1], vals[j]
         for k in range(i, j):
@@ -297,13 +302,16 @@ def parse_energy_charts(payload: dict, max_gap_slots: int = 16) -> PriceSeries:
 
 
 def fetch_energy_charts_range(zone: str, first: date, last: date, session=None) -> PriceSeries:
-    """One request for a range of days (the API rate-limits per-day loops)."""
+    """One request for a range of days (the API rate-limits per-day loops).
+
+    Long gaps are kept as NaN, so the caller can refetch or skip those days.
+    """
     http = session or requests
     params = {"bzn": zone, "start": first.isoformat(), "end": (last + timedelta(days=1)).isoformat()}
     resp = http.get(ENERGY_CHARTS_URL, params=params, timeout=60)
     if resp.status_code != 200:
         raise PriceSourceError(f"energy-charts.info HTTP {resp.status_code}")
-    return parse_energy_charts(resp.json())
+    return parse_energy_charts(resp.json(), keep_long_gaps=True)
 
 
 def fetch_energy_charts(zone: str, day: date, tz: str, session=None) -> PriceSeries:

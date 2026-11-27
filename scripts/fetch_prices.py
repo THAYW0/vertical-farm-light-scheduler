@@ -10,6 +10,7 @@ NO1 to NO5), or ENTSO-E directly with ``--source entsoe`` and ENTSOE_API_TOKEN.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import time
 from datetime import date, datetime, timedelta
@@ -86,13 +87,23 @@ def main() -> None:
     while day <= args.end:
         try:
             if bulk is not None:
-                s = bulk.slice_local_day(day, args.tz).resample(args.resolution)
+                s = bulk.slice_local_day(day, args.tz)
+                if any(math.isnan(v) for v in s.values):  # missing in the bulk answer: ask for the day alone
+                    print(f"{day}: missing in the range response, requesting the day on its own")
+                    time.sleep(5)
+                    s = fetch_day(args.source, args.zone, day, args.tz)
+                s = s.resample(args.resolution)
             else:
                 s = fetch_day(args.source, args.zone, day, args.tz).resample(args.resolution)
         except (PriceSourceError, OSError) as exc:
             if optional_from is not None and day >= optional_from:
                 print(f"{day}: not published yet ({exc}), stopping")
                 break
+            if args.days_back is not None:  # rolling window: keep the complete days after the gap
+                print(f"{day}: no prices from the source ({exc}); skipping it and the days before it")
+                values, start = [], None
+                day += timedelta(days=1)
+                continue
             raise
         if start is None:
             start = s.start
