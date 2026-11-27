@@ -43,15 +43,15 @@ The test suite compares the DP against brute force enumeration of every on/off p
 
 ![Backtest](docs/img/backtest_sample.png)
 
-14 days, the 5 group example room in `config/example.yaml` (18.0 kW of lighting, derived from PPFD targets):
+14 days, the 3 zone example room in `config/example.yaml` (19.4 kW of lighting, derived from PPFD targets):
 
 | Fixed baseline used for comparison | Fixed cost | Price-aware cost | Difference |
 |---|---:|---:|---:|
-| Lights on 06:00 (on through the evening peak) | EUR 234.14 | EUR 176.72 | **24.5% lower** |
-| Lights on 00:00 | EUR 191.78 | EUR 176.72 | **7.9% lower** |
-| Lights on 22:00 (already dark in the evening peak) | EUR 188.83 | EUR 176.72 | **6.4% lower** |
+| Lights on 06:00 (on through the evening peak) | EUR 256.58 | EUR 196.23 | **23.5% lower** |
+| Lights on 00:00 | EUR 210.07 | EUR 196.23 | **6.6% lower** |
+| Lights on 22:00 (already dark in the evening peak) | EUR 206.84 | EUR 196.23 | **5.1% lower** |
 
-With a single continuous night per zone (`max_light_blocks: 1`) the price-aware plan costs EUR 188.60: 19.4% below the 06:00 baseline but only 0.1% below the 22:00 baseline. On this data, splitting the light period during the day adds little; placing the night on the evening peak does most of the work.
+With a single continuous night per zone (`max_light_blocks: 1`) the price-aware plan costs EUR 206.68: 19.4% below the 06:00 baseline but only 0.1% below the 22:00 baseline. On this data, splitting the light period during the day adds little; placing the night on the evening peak does most of the work.
 
 The baseline matters a lot. Much of the saving against a typical daytime schedule comes from simply moving the night into the evening peak; the rest comes from shedding the morning peak and from day-to-day adaptation. The size of the saving also scales with price volatility: on the two flat, windy days it is below 10%.
 
@@ -72,12 +72,10 @@ lightshift backtest --chart backtest.png
 ```text
 Schedule for 2026-01-17 (Europe/Oslo, 60 min slots)
   Room blackout: 16:00 to 22:00
-  Propagation    P ################......##  17.93 h  EUR   2.04
-  Lettuce rack A   #######..#######......##  15.87 h  EUR   3.31
-  Lettuce rack B   ########..######......##  15.87 h  EUR   3.26
-  Basil rack       #########..#####......##  15.87 h  EUR   2.53
-  Microgreens      #######....#####......##  13.87 h  EUR   1.09
-  Cost: EUR 12.23 (fixed schedule EUR 21.41, 42.9% lower)
+  Propagation P ################......##  17.93 h  EUR   2.04
+  Lettuce       #######..#######......##  15.87 h  EUR   6.63
+  Basil         #########..#####......##  15.87 h  EUR   5.07
+  Cost: EUR 13.73 (fixed schedule EUR 23.40, 41.3% lower)
 ```
 
 ### Live prices
@@ -126,7 +124,7 @@ lighting:                        # power = PPFD x area / (efficacy x utilization
 
 groups:
   - { id: propagation, name: Propagation, photoperiod_hours: 18, ppfd: 200, area_m2: 30, priority: true, relay: R1 }
-  - { id: lettuce_a, name: Lettuce rack A, photoperiod_hours: 16, ppfd: 250, area_m2: 50, relay: R2 }
+  - { id: lettuce, name: Lettuce, photoperiod_hours: 16, ppfd: 250, area_m2: 100, relay: R2 }
 ```
 
 Infeasible combinations (for example a shift covering the whole day, or a photoperiod that cannot fit next to the dark period once buffers are counted) fail loudly with an explanation instead of returning a silently degraded plan.
@@ -141,10 +139,10 @@ Infeasible combinations (for example a shift covering the whole day, or a photop
   "date": "2026-01-17",
   "blackout": { "start": "2026-01-17T16:00+01:00", "end": "2026-01-17T22:00+01:00", "wraps_midnight": false },
   "events": [
-    { "at": "2026-01-17T06:58+01:00", "group": "lettuce_a", "relay": "R2", "state": "off" },
-    { "at": "2026-01-17T09:02+01:00", "group": "lettuce_a", "relay": "R2", "state": "on" }
+    { "at": "2026-01-17T06:58+01:00", "group": "lettuce", "relay": "R2", "state": "off" },
+    { "at": "2026-01-17T09:02+01:00", "group": "lettuce", "relay": "R2", "state": "on" }
   ],
-  "totals": { "cost_eur": 12.2339, "baseline_cost_eur": 21.4142, "savings_pct": 42.87 }
+  "totals": { "cost_eur": 13.7322, "baseline_cost_eur": 23.4027, "savings_pct": 41.32 }
 }
 ```
 

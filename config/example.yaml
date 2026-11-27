@@ -43,30 +43,18 @@ groups:
     area_m2: 30
     priority: true           # never split or shed
     relay: R1
-  - id: lettuce_a
-    name: Lettuce rack A
+  - id: lettuce
+    name: Lettuce
     photoperiod_hours: 16
     ppfd: 250                # DLI 14.4
-    area_m2: 50
+    area_m2: 100
     relay: R2
-  - id: lettuce_b
-    name: Lettuce rack B
-    photoperiod_hours: 16
-    ppfd: 250
-    area_m2: 50
-    relay: R3
   - id: basil
-    name: Basil rack
+    name: Basil
     photoperiod_hours: 16
     ppfd: 300                # DLI 17.3
-    area_m2: 30
-    relay: R4
-  - id: microgreens
-    name: Microgreens
-    photoperiod_hours: 14
-    ppfd: 150                # DLI 7.6
-    area_m2: 35
-    relay: R5
+    area_m2: 60
+    relay: R3
 
 firebase:
   enabled: false

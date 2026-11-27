@@ -1,7 +1,7 @@
 {
   "schema": "lightshift.schedule/v1",
   "generator": "lightshift 0.1.0",
-  "generated_at": "2026-11-27T22:58:42+00:00",
+  "generated_at": "2026-11-27T23:02:47+00:00",
   "site": "Example vertical farm (Northern Norway)",
   "bidding_zone": "NO4",
   "date": "2026-01-17",
@@ -93,18 +93,18 @@
       ]
     },
     {
-      "id": "lettuce_a",
-      "name": "Lettuce rack A",
+      "id": "lettuce",
+      "name": "Lettuce",
       "relay": "R2",
       "priority": false,
       "ppfd_umol_m2_s": 250.0,
-      "area_m2": 50.0,
-      "power_kw": 4.96,
+      "area_m2": 100.0,
+      "power_kw": 9.921,
       "dli_target_mol_m2_d": 14.4,
       "photoperiod_target_min": 960,
       "photoperiod_delivered_min": 952,
-      "energy_kwh": 79.365,
-      "cost_eur": 3.3146,
+      "energy_kwh": 158.73,
+      "cost_eur": 6.6292,
       "slots": "111111100111111100000011",
       "intervals": [
         {
@@ -122,81 +122,23 @@
       ]
     },
     {
-      "id": "lettuce_b",
-      "name": "Lettuce rack B",
+      "id": "basil",
+      "name": "Basil",
       "relay": "R3",
       "priority": false,
-      "ppfd_umol_m2_s": 250.0,
-      "area_m2": 50.0,
-      "power_kw": 4.96,
-      "dli_target_mol_m2_d": 14.4,
-      "photoperiod_target_min": 960,
-      "photoperiod_delivered_min": 952,
-      "energy_kwh": 79.365,
-      "cost_eur": 3.2621,
-      "slots": "111111110011111100000011",
-      "intervals": [
-        {
-          "on": "2026-01-17T00:00+01:00",
-          "off": "2026-01-17T07:58+01:00"
-        },
-        {
-          "on": "2026-01-17T10:02+01:00",
-          "off": "2026-01-17T15:58+01:00"
-        },
-        {
-          "on": "2026-01-17T22:02+01:00",
-          "off": "2026-01-18T00:00+01:00"
-        }
-      ]
-    },
-    {
-      "id": "basil",
-      "name": "Basil rack",
-      "relay": "R4",
-      "priority": false,
       "ppfd_umol_m2_s": 300.0,
-      "area_m2": 30.0,
-      "power_kw": 3.571,
+      "area_m2": 60.0,
+      "power_kw": 7.143,
       "dli_target_mol_m2_d": 17.28,
       "photoperiod_target_min": 960,
       "photoperiod_delivered_min": 952,
-      "energy_kwh": 57.143,
-      "cost_eur": 2.5329,
+      "energy_kwh": 114.286,
+      "cost_eur": 5.0659,
       "slots": "111111111001111100000011",
       "intervals": [
         {
           "on": "2026-01-17T00:00+01:00",
           "off": "2026-01-17T08:58+01:00"
-        },
-        {
-          "on": "2026-01-17T11:02+01:00",
-          "off": "2026-01-17T15:58+01:00"
-        },
-        {
-          "on": "2026-01-17T22:02+01:00",
-          "off": "2026-01-18T00:00+01:00"
-        }
-      ]
-    },
-    {
-      "id": "microgreens",
-      "name": "Microgreens",
-      "relay": "R5",
-      "priority": false,
-      "ppfd_umol_m2_s": 150.0,
-      "area_m2": 35.0,
-      "power_kw": 2.083,
-      "dli_target_mol_m2_d": 7.56,
-      "photoperiod_target_min": 840,
-      "photoperiod_delivered_min": 832,
-      "energy_kwh": 29.167,
-      "cost_eur": 1.0871,
-      "slots": "111111100001111100000011",
-      "intervals": [
-        {
-          "on": "2026-01-17T00:00+01:00",
-          "off": "2026-01-17T06:58+01:00"
         },
         {
           "on": "2026-01-17T11:02+01:00",
@@ -213,28 +155,14 @@
     {
       "at": "2026-01-17T00:00+01:00",
       "group": "basil",
-      "relay": "R4",
-      "state": "on",
-      "initial": true
-    },
-    {
-      "at": "2026-01-17T00:00+01:00",
-      "group": "lettuce_a",
-      "relay": "R2",
-      "state": "on",
-      "initial": true
-    },
-    {
-      "at": "2026-01-17T00:00+01:00",
-      "group": "lettuce_b",
       "relay": "R3",
       "state": "on",
       "initial": true
     },
     {
       "at": "2026-01-17T00:00+01:00",
-      "group": "microgreens",
-      "relay": "R5",
+      "group": "lettuce",
+      "relay": "R2",
       "state": "on",
       "initial": true
     },
@@ -247,74 +175,38 @@
     },
     {
       "at": "2026-01-17T06:58+01:00",
-      "group": "lettuce_a",
+      "group": "lettuce",
       "relay": "R2",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-17T06:58+01:00",
-      "group": "microgreens",
-      "relay": "R5",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-17T07:58+01:00",
-      "group": "lettuce_b",
-      "relay": "R3",
       "state": "off"
     },
     {
       "at": "2026-01-17T08:58+01:00",
       "group": "basil",
-      "relay": "R4",
+      "relay": "R3",
       "state": "off"
     },
     {
       "at": "2026-01-17T09:02+01:00",
-      "group": "lettuce_a",
+      "group": "lettuce",
       "relay": "R2",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-17T10:02+01:00",
-      "group": "lettuce_b",
-      "relay": "R3",
       "state": "on"
     },
     {
       "at": "2026-01-17T11:02+01:00",
       "group": "basil",
-      "relay": "R4",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-17T11:02+01:00",
-      "group": "microgreens",
-      "relay": "R5",
+      "relay": "R3",
       "state": "on"
     },
     {
       "at": "2026-01-17T15:58+01:00",
       "group": "basil",
-      "relay": "R4",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-17T15:58+01:00",
-      "group": "lettuce_a",
-      "relay": "R2",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-17T15:58+01:00",
-      "group": "lettuce_b",
       "relay": "R3",
       "state": "off"
     },
     {
       "at": "2026-01-17T15:58+01:00",
-      "group": "microgreens",
-      "relay": "R5",
+      "group": "lettuce",
+      "relay": "R2",
       "state": "off"
     },
     {
@@ -326,25 +218,13 @@
     {
       "at": "2026-01-17T22:02+01:00",
       "group": "basil",
-      "relay": "R4",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-17T22:02+01:00",
-      "group": "lettuce_a",
-      "relay": "R2",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-17T22:02+01:00",
-      "group": "lettuce_b",
       "relay": "R3",
       "state": "on"
     },
     {
       "at": "2026-01-17T22:02+01:00",
-      "group": "microgreens",
-      "relay": "R5",
+      "group": "lettuce",
+      "relay": "R2",
       "state": "on"
     },
     {
@@ -355,10 +235,10 @@
     }
   ],
   "totals": {
-    "energy_kwh": 287.897,
-    "cost_eur": 12.2339,
-    "baseline_cost_eur": 21.4142,
-    "savings_eur": 9.1803,
-    "savings_pct": 42.87
+    "energy_kwh": 315.873,
+    "cost_eur": 13.7322,
+    "baseline_cost_eur": 23.4027,
+    "savings_eur": 9.6705,
+    "savings_pct": 41.32
   }
 }
