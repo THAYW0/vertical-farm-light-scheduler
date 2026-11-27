@@ -143,6 +143,10 @@ th.c, td.c { text-align: center; }
 .err { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--text);
   background: color-mix(in srgb, #ec4647 14%, var(--surface)); border: 1px solid color-mix(in srgb, #ec4647 40%, var(--border)); }
 .chart-wrap { position: relative; width: 100%; }
+.zonepick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); font-weight: 500; }
+.zonepick select { font: 500 13px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
+.controls .days { flex: 1 1 300px; min-width: 0; }
+.src { font-size: 12px; color: var(--text-3); margin: 8px 0 0; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart text { font-family: Inter, sans-serif; fill: var(--text-3); font-size: 11px; }
 svg.chart .rowlabel { fill: var(--text-2); font-size: 12px; }
@@ -235,14 +239,14 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 <section>
   <div class="wrap">
     <div class="stats" id="stats"></div>
-    <p class="note">Simulated on 14 days of <b>synthetic</b> winter prices shaped like a Nordic day-ahead curve. Not measured in a farm. Run the backtest on real ENTSO-E history before drawing conclusions.</p>
+    <p class="note" id="statsNote"></p>
   </div>
 </section>
 
 <section id="explorer">
   <div class="wrap">
     <h2>Plan your own room</h2>
-    <p class="sub">Enter your working hours and each crop's target photoperiod. The schedule is recomputed in your browser with the same algorithm as the Python package, on the selected day's sample prices. Hover the chart for hourly detail.</p>
+    <p class="sub">Enter your working hours and each crop's target photoperiod. The schedule is recomputed in your browser with the same algorithm as the Python package, on real day-ahead prices for the selected market and day: the last two weeks plus tomorrow once it is published (around 13:00 CET). Prices refresh daily. Hover the chart for hourly detail.</p>
     <div class="card explorer">
       <form class="planner" id="planner" autocomplete="off" onsubmit="return false">
         <div class="pgrid">
@@ -275,6 +279,9 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <div class="err" id="err" role="alert" hidden></div>
       </form>
       <div class="controls">
+        <label class="zonepick">Market
+          <select id="inZone" aria-label="Electricity market"></select>
+        </label>
         <div class="days" id="days" role="group" aria-label="Day"></div>
         <div class="seg" role="group" aria-label="Schedule">
           <button id="mOpt" aria-pressed="true">Price-aware</button>
@@ -292,6 +299,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <span><i class="sw" style="background:var(--shift);outline:1px solid var(--border)"></i>Staff shift</span>
         <span class="dimnote">Dimming: darker shade = higher PPFD</span>
       </div>
+      <p class="src" id="zoneSrc"></p>
       <div class="daystats" id="daystats"></div>
     </div>
   </div>
@@ -337,31 +345,31 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 
 <section id="results">
   <div class="wrap">
-    <h2>What the simulation says</h2>
-    <p class="sub">Same 14 synthetic days and the same three-zone room (19.4 kW), against three fixed baselines.</p>
+    <h2>What the backtest says</h2>
+    <p class="sub" id="btSub"></p>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Fixed baseline</th><th class="r">Fixed cost</th><th class="r">Price-aware cost</th><th class="r">Difference</th></tr></thead>
+        <thead><tr><th>Fixed baseline, lights on</th><th class="r">Fixed cost</th><th class="r">Price-aware, fixed PPFD</th><th class="r">Price-aware + dimming</th></tr></thead>
         <tbody id="baseRows"></tbody>
       </table>
     </div>
-    <p class="callout">The baseline matters more than the optimizer. Much of the saving against a daytime schedule comes from moving the night into the evening peak; against a schedule that is already dark in the evening the gain is single digits, and it shrinks further on flat, windy days. With a single continuous night per zone, the price-aware plan is only 0.1% cheaper than a fixed schedule starting at 22:00: splitting the light period is what earns the rest.</p>
+    <p class="callout" id="btCallout"></p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
     <h2>Run it</h2>
-    <p class="sub">Works offline with the bundled sample prices, or live with an ENTSO-E token.</p>
+    <p class="sub">Works offline with the bundled price history, or live from ENTSO-E, hvakosterstrommen.no or energy-charts.info.</p>
 <pre class="code"><span class="c"># install</span>
 git clone https://github.com/THAYW0/vertical-farm-light-scheduler.git
 cd vertical-farm-light-scheduler && pip install -e ".[plot]"
 
-<span class="c"># one day from the sample prices, with a chart</span>
-lightshift plan --date 2026-01-17 --chart schedule.png
+<span class="c"># one day of real NO4 prices, with a chart</span>
+lightshift plan --date 2026-01-15 --prices data/prices_no4_2025-12-01_2026-02-28.csv --chart schedule.png
 
-<span class="c"># compare with a fixed schedule over the whole sample</span>
-lightshift backtest --chart backtest.png
+<span class="c"># 90-day backtest against a fixed schedule</span>
+lightshift backtest --prices data/prices_no4_2025-12-01_2026-02-28.csv --chart backtest.png
 
 <span class="c"># tomorrow, live NO4 prices, pushed to the controllers</span>
 export ENTSOE_API_TOKEN=...
@@ -373,7 +381,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   <div class="wrap about">
     <div>
       <h2>About</h2>
-      <p>I'm Yasar Ates. I first thought about price-aware lighting during my internship at GROWY, where my project focused on how temperature and VPD are distributed across the growing levels, so this idea stayed on my list. I built lightshift independently afterwards.</p>
+      <p>I'm Yasar Ates. I hold an MSc in Biosystems Engineering from Wageningen University &amp; Research, and I work as a Product Engineer at the Jan IngenHousz Institute, where I develop a low-cost gas analyzer.</p>
+      <p>During my MSc I did my internship at GROWY, a vertical farming company. My project there was on how temperature and VPD are distributed across the growing levels. Working on the climate side made me look at lighting as well: it is the largest energy load, and when it runs decides both the bill and the heat the climate system has to handle. Price-aware lighting stayed on my list after the internship, and I built lightshift independently afterwards.</p>
       <p>The two-stage structure, a synchronized blackout followed by selective peak shedding, follows the approach GFN R&amp;D AS described publicly for their facility in Northern Norway. I wanted to see how far exact, explainable optimization could take it, and how much of the saving depends on the baseline.</p>
       <p>Feedback from growers and engineers is very welcome: <a href="https://github.com/THAYW0/vertical-farm-light-scheduler/issues">open an issue</a>.</p>
     </div>
@@ -396,13 +405,14 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=7"></script>
-<script src="lightshift.js?v=7"></script>
+<script src="site-data.js?v=8"></script>
+<script src="lightshift.js?v=8"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
   const $ = (id) => document.getElementById(id);
   const eur = (v) => "€" + v.toFixed(2);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmtDay = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   // theme toggle
@@ -416,20 +426,20 @@ lightshift plan --source entsoe --sync firebase</pre>
   });
   try { const t = localStorage.getItem("ls-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 
-  // headline stats
-  const b0 = D.baselines[0], lo = Math.min(...D.baselines.slice(1).map(b => b.pct)), hi = Math.max(...D.baselines.slice(1).map(b => b.pct));
+  // headline stats (90-day backtest on real prices)
+  const BT = D.backtest, rows = BT.rows, r06 = rows[0], best = rows[rows.length - 1];
   $("stats").innerHTML = `
-    <div class="stat"><div class="num good">−${b0.pct}%</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule (simulated)</div></div>
-    <div class="stat"><div class="num">−${lo}–${hi}%</div><div class="lbl">vs. fixed schedules that are already dark in the evening peak</div></div>
-    <div class="stat"><div class="num">100%</div><div class="lbl">of each crop's target photoperiod delivered on every day, within a 10 min buffer tolerance</div></div>`;
-
-  // baselines table
-  $("baseRows").innerHTML = D.baselines.map(b => `<tr><td>Lights on ${b.lights_on}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)}</td><td class="r good"><b>−${b.pct}%</b></td></tr>`).join("");
+    <div class="stat"><div class="num good">−${r06.dimming_pct}%</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule, with price-following PPFD</div></div>
+    <div class="stat"><div class="num">−${best.dimming_pct}%</div><div class="lbl">vs. the cheapest fixed schedule in hindsight (lights on ${best.lights_on.slice(0, 5)}), same DLI</div></div>
+    <div class="stat"><div class="num">−${best.pct}%</div><div class="lbl">vs. that schedule with on/off shifting only, PPFD fixed</div></div>`;
+  $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> day-ahead prices (${esc(BT.label)}), example three-zone room. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
+  $("btSub").textContent = `${BT.label}, ${BT.days} days, three-zone example room (19.4 kW at target PPFD). Every plan delivers the same photoperiod and DLI per zone.`;
+  $("baseRows").innerHTML = rows.map(b => `<tr><td>${esc(b.lights_on)}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)} <span class="good">−${b.pct}%</span></td><td class="r">${eur(b.dimming)} <b class="good">−${b.dimming_pct}%</b></td></tr>`).join("");
+  $("btCallout").textContent = `The baseline matters. Against a daytime schedule, most of the on/off saving comes from moving the night onto the evening peak; against the best fixed schedule in hindsight, on/off shifting alone saves only ${best.pct}%. Price-following PPFD is what keeps a meaningful gain (${best.dimming_pct}%), because it uses the price spread inside the lit hours, not only around them. It assumes power scales linearly with PPFD at constant efficacy.`;
 
   // planner state
   const base = JSON.parse(JSON.stringify(D.config));
   base.lighting = base.lighting || { led_efficacy_umol_per_j: 2.8, canopy_utilization: 0.9 };
-  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function fillForm(cfg) {
     const sh = cfg.staff.shifts[0] || { start: "00:00", end: "00:00" };
     $("inShiftStart").value = sh.start; $("inShiftEnd").value = sh.end;
@@ -495,9 +505,19 @@ lightshift plan --source entsoe --sync firebase</pre>
   $("resetBtn").addEventListener("click", () => { fillForm(base); render(); });
 
   // explorer state
-  let dayIdx = D.days.findIndex(d => d.date === "2026-01-17"); if (dayIdx < 0) dayIdx = 0;
-  let mode = "optimized";
-  $("days").innerHTML = D.days.map((d, i) => `<button class="day" data-i="${i}" aria-pressed="${i === dayIdx}">${fmtDay(d.date)}</button>`).join("");
+  let zoneIdx = 0, dayIdx = 0, mode = "optimized";
+  $("inZone").innerHTML = D.zones.map((z, i) => `<option value="${i}">${esc(z.name)}</option>`).join("");
+  const localToday = (tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  function fillDays() {
+    const z = D.zones[zoneIdx], today = localToday(z.tz);
+    const ti = z.days.findIndex(d => d.date === today);
+    dayIdx = ti >= 0 ? ti : z.days.length - 1;
+    const name = (d) => d.date === today ? "Today" : (ti >= 0 && z.days.indexOf(d) === ti + 1 ? "Tomorrow" : fmtDay(d.date));
+    $("days").innerHTML = z.days.map((d, i) => `<button class="day" data-i="${i}" aria-pressed="${i === dayIdx}">${name(d)}</button>`).join("");
+    requestAnimationFrame(() => { const c = $("days"), a = c.querySelector('[aria-pressed="true"]'); if (a) c.scrollLeft = a.offsetLeft - c.clientWidth / 2 + a.clientWidth / 2; });
+    $("zoneSrc").textContent = `Source: ${z.source}. Updated ${D.generated_at.replace("T", " ").replace("+00:00", " UTC")}.`;
+  }
+  $("inZone").addEventListener("change", () => { zoneIdx = +$("inZone").value; fillDays(); render(); });
   $("days").addEventListener("click", (e) => {
     const b = e.target.closest(".day"); if (!b) return;
     dayIdx = +b.dataset.i;
@@ -507,12 +527,12 @@ lightshift plan --source entsoe --sync firebase</pre>
   const setMode = (m) => { mode = m; $("mOpt").setAttribute("aria-pressed", m === "optimized"); $("mFix").setAttribute("aria-pressed", m === "fixed"); render(); };
   $("mOpt").onclick = () => setMode("optimized");
   $("mFix").onclick = () => setMode("fixed");
-  requestAnimationFrame(() => { const a = document.querySelector('.day[aria-pressed="true"]'); if (a) a.scrollIntoView({ inline: "center", block: "nearest" }); });
+  fillDays();
 
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   function render() {
-    const day = D.days[dayIdx], n = day.prices.length, labels = day.optimized.labels;
+    const day = D.zones[zoneIdx].days[dayIdx], n = day.prices.length, labels = day.labels;
     const cfg = readForm();
     let opt, fix;
     try {

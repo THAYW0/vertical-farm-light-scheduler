@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
+ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
 HVAKOSTER_URL = "https://www.hvakosterstrommen.no/api/v1/prices/{y}/{m:02d}-{d:02d}_{zone}.json"
 
 # ENTSO-E EIC codes for the Nordic bidding zones most relevant here.
@@ -35,6 +36,9 @@ EIC = {
     "FI": "10YFI-1--------U",
     "DK1": "10YDK-1--------W",
     "DK2": "10YDK-2--------M",
+    "NL": "10YNL----------L",
+    "DE-LU": "10Y1001A1001A82H",
+    "BE": "10YBE----------2",
 }
 
 
@@ -246,3 +250,34 @@ def fetch_hvakosterstrommen(zone: str, day: date, session=None) -> PriceSeries:
     if resp.status_code != 200:
         raise PriceSourceError(f"hvakosterstrommen.no HTTP {resp.status_code}")
     return parse_hvakosterstrommen(resp.json())
+
+
+# --------------------------------------------------------------- energy-charts
+
+
+def parse_energy_charts(payload: dict) -> PriceSeries:
+    """Parse the energy-charts.info ``/price`` response (EUR/MWh, unix seconds)."""
+    ts = payload.get("unix_seconds") or []
+    vals = payload.get("price") or []
+    rows = [(t, v) for t, v in zip(ts, vals) if v is not None]
+    if len(rows) < 2 or len(rows) != len(ts):
+        raise PriceSourceError("energy-charts.info returned missing prices")
+    step = rows[1][0] - rows[0][0]
+    for (a, _), (b, _) in zip(rows, rows[1:]):
+        if b - a != step:
+            raise PriceSourceError("energy-charts.info prices are not equally spaced")
+    start = datetime.fromtimestamp(rows[0][0], tz=timezone.utc)
+    return PriceSeries(start, int(step // 60), tuple(float(v) for _, v in rows))
+
+
+def fetch_energy_charts(zone: str, day: date, tz: str, session=None) -> PriceSeries:
+    """Keyless day-ahead prices from Fraunhofer ISE energy-charts.info (CC BY 4.0).
+
+    Covers most European bidding zones, e.g. ``NL``, ``DE-LU``, ``BE``, ``NO2``.
+    """
+    http = session or requests
+    params = {"bzn": zone, "start": day.isoformat(), "end": (day + timedelta(days=1)).isoformat()}
+    resp = http.get(ENERGY_CHARTS_URL, params=params, timeout=30)
+    if resp.status_code != 200:
+        raise PriceSourceError(f"energy-charts.info HTTP {resp.status_code}")
+    return parse_energy_charts(resp.json()).slice_local_day(day, tz)

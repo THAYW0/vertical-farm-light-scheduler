@@ -12,13 +12,15 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lightshift.prices import (  # noqa: E402
     PriceSeries,
     PriceSourceError,
+    fetch_energy_charts,
     fetch_entsoe,
     fetch_hvakosterstrommen,
     save_csv,
@@ -30,6 +32,8 @@ def fetch_day(source: str, zone: str, day: date, tz: str) -> PriceSeries:
         try:
             if source == "entsoe":
                 return fetch_entsoe(zone, day, tz)
+            if source == "energy-charts":
+                return fetch_energy_charts(zone, day, tz)
             return fetch_hvakosterstrommen(zone, day).slice_local_day(day, tz)
         except (PriceSourceError, OSError) as exc:
             if attempt == 3:
@@ -42,19 +46,36 @@ def fetch_day(source: str, zone: str, day: date, tz: str) -> PriceSeries:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--zone", default="NO4")
-    ap.add_argument("--start", required=True, type=date.fromisoformat)
-    ap.add_argument("--end", required=True, type=date.fromisoformat, help="inclusive")
+    ap.add_argument("--start", type=date.fromisoformat)
+    ap.add_argument("--end", type=date.fromisoformat, help="inclusive")
     ap.add_argument("--tz", default="Europe/Oslo")
-    ap.add_argument("--source", choices=["hvakosterstrommen", "entsoe"], default="hvakosterstrommen")
+    ap.add_argument("--source", choices=["hvakosterstrommen", "energy-charts", "entsoe"], default="hvakosterstrommen")
+    ap.add_argument("--days-back", type=int, help="instead of --start/--end: today minus N days ...")
+    ap.add_argument("--days-ahead", type=int, default=1, help="... to today plus N days (skipped if not published yet)")
     ap.add_argument("--resolution", type=int, default=60, help="resample to this many minutes")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+
+    optional_from = None
+    if args.days_back is not None:
+        today = datetime.now(ZoneInfo(args.tz)).date()
+        args.start = today - timedelta(days=args.days_back)
+        args.end = today + timedelta(days=args.days_ahead)
+        optional_from = today + timedelta(days=1)  # day-ahead prices appear around 13:00 CET
+    if args.start is None or args.end is None:
+        ap.error("give --start and --end, or --days-back")
 
     values: list[float] = []
     start = None
     day = args.start
     while day <= args.end:
-        s = fetch_day(args.source, args.zone, day, args.tz).resample(args.resolution)
+        try:
+            s = fetch_day(args.source, args.zone, day, args.tz).resample(args.resolution)
+        except (PriceSourceError, OSError) as exc:
+            if optional_from is not None and day >= optional_from:
+                print(f"{day}: not published yet ({exc}), stopping")
+                break
+            raise
         if start is None:
             start = s.start
         elif s.start != start + timedelta(minutes=args.resolution * len(values)):

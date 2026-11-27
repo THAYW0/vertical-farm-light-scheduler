@@ -8,7 +8,7 @@ site:
 
 prices:
   source: csv                # csv | entsoe | hvakosterstrommen
-  csv_path: data/sample_prices_no4.csv   # synthetic, see data/README.md
+  csv_path: data/prices_no4_2025-12-01_2026-02-28.csv   # real NO4 day-ahead, 90 days
   entsoe_token_env: ENTSOE_API_TOKEN
 
 schedule:

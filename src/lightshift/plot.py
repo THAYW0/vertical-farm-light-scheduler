@@ -136,8 +136,9 @@ def plot_backtest(result: BacktestResult, path: str | Path, label: str = "synthe
     ax.bar(
         [i + w / 2 + 0.01 for i in xs], [d.optimized.cost_eur for d in days], w, color=LIT, label="Price-aware schedule"
     )
-    ax.set_xticks(xs)
-    ax.set_xticklabels([d.day.strftime("%d %b") for d in days], fontsize=8, rotation=0)
+    step = 1 if len(days) <= 21 else 7
+    ax.set_xticks(xs[::step])
+    ax.set_xticklabels([d.day.strftime("%d %b") for d in days][::step], fontsize=8, rotation=0)
     ax.set_ylabel("Lighting cost per day (EUR)", color=INK_2, fontsize=9)
     _style(ax)
     ax.legend(frameon=False, fontsize=9, labelcolor=INK_2, loc="upper left")

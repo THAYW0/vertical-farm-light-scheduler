@@ -10,9 +10,9 @@
 
 Day-ahead electricity prices are published around noon for the next day, and the rules a lighting schedule must follow can be written down exactly. So this scheduler uses no machine learning: it is a small, deterministic optimizer whose every decision can be traced back to a price and a constraint.
 
-![Example schedule](docs/img/schedule_2026-01-17.png)
+![Example schedule](docs/img/schedule_example.png)
 
-*One day on synthetic sample prices. Top: day-ahead price. Bottom: when each lighting group is on. Grey band is the room-wide blackout, yellow band is the staff shift.*
+*15 January 2026, real NO4 day-ahead prices. Top: price. Bottom: when each zone is lit. Grey band is the room-wide blackout, yellow band is the staff shift.*
 
 ## How it works
 
@@ -26,34 +26,39 @@ The scheduler builds a 24 hour plan (23 or 25 hours on DST change days) for ever
 * **Non-priority zones** may be split into up to `max_light_blocks` blocks, each at least `min_light_block_minutes` long, separated by dark gaps of at least `min_dark_gap_minutes`. Short blocks are avoided on purpose: after darkness, stomata need time to reopen and photosynthesis needs time to ramp back up.
 * **Staff illumination**: during shifts at least `min_lit_groups` zones stay on. Where the cheapest plan would leave the room too dark, the scheduler adds light where it costs the least.
 * **Full photoperiod**: each group receives its target photoperiod, using the fewest slots that achieve it, so negative prices never cause extra light.
+* **Price-following PPFD (optional)**: with `intensity_mode: dimming` each zone keeps its photoperiod and its DLI, but its PPFD moves within `[ppfd_min, ppfd_max]`: up in the cheapest lit hours, down in the expensive ones. Power is linear in PPFD, so for a given on/off pattern filling the cheapest hours first is the exact optimum of the underlying linear program.
 * **Light targets, not wattage**: each group is described by its target PPFD and canopy area. Electrical power follows from the fixture efficacy (µmol/J) and the share of photons reaching the canopy, and the daily light integral (DLI = PPFD × photoperiod) is unchanged by the scheduler: it moves light in time, it never removes it.
 * **Switching buffers**: relays switch `switch_buffer_minutes` after an hour boundary when turning on and before it when turning off, so a drifting controller clock never draws power in the neighbouring, more expensive hour. The optimizer counts the minutes this costs; `photoperiod_tolerance_minutes` sets how much of that shortfall is acceptable instead of buying an extra hour.
 
 Because every zone is dark during the blackout, the periodic day can be cut open at the blackout and solved as a linear problem with no loss of exactness. That is why the blackout is decided first.
 
-`blackout_selection: max_price` follows the description above. `blackout_selection: exact` instead tries every feasible blackout window, runs stage 2 for each and keeps the cheapest overall plan. It is never worse than `max_price`; on the sample data both choose the same windows.
+`blackout_selection: max_price` follows the description above. `blackout_selection: exact` instead tries every feasible blackout window, runs stage 2 for each and keeps the cheapest overall plan. It is never worse than `max_price`; on the real NO4 winter data below it is 0.02% cheaper, so the simple rule is nearly optimal.
 
 ### Correctness checks
 
-The test suite compares the DP against brute force enumeration of every on/off pattern on 40 random instances, and checks every sample day for the invariants: blackout outside shifts and fully dark, photoperiods met, block and gap lengths, block counts, priority zones unsplit, and staff illumination.
+The test suite compares the DP against brute force enumeration of every on/off pattern on 40 random instances, checks the browser port (`docs/lightshift.js`) plan-for-plan against Python on 40 random scenarios, and checks every sample day for the invariants: blackout outside shifts and fully dark, photoperiods met, block and gap lengths, block counts, priority zones unsplit, and staff illumination.
 
-## Results on sample data
+## Results on real prices
 
-> **These numbers are simulated, not measured.** The sample prices in `data/` are *synthetic*: they imitate the shape of a Nordic winter day-ahead curve (night trough, morning and evening peaks, two windy days, two spike days). Run the backtest on real ENTSO-E history for your own zone, crops and baseline before drawing conclusions.
+> **Simulated lighting cost on real market prices, not measured in a farm.** 90 days of NO4 (Northern Norway) day-ahead prices, 1 December 2025 to 28 February 2026, downloaded by the `fetch-prices` workflow from hvakosterstrommen.no (ENTSO-E data). The example room has three zones (19.4 kW at target PPFD). Grid tariffs, capacity charges and HVAC effects are not included.
 
 ![Backtest](docs/img/backtest_sample.png)
 
-14 days, the 3 zone example room in `config/example.yaml` (19.4 kW of lighting, derived from PPFD targets):
+Every plan delivers the same photoperiod and DLI per zone. Percentages are relative to the fixed schedule in the same row.
 
-| Fixed baseline used for comparison | Fixed cost | Price-aware cost | Difference |
+| Fixed baseline, lights on | Fixed cost | Price-aware, fixed PPFD | Price-aware + dimming |
 |---|---:|---:|---:|
-| Lights on 06:00 (on through the evening peak) | EUR 256.58 | EUR 196.23 | **23.5% lower** |
-| Lights on 00:00 | EUR 210.07 | EUR 196.23 | **6.6% lower** |
-| Lights on 22:00 (already dark in the evening peak) | EUR 206.84 | EUR 196.23 | **5.1% lower** |
+| 06:00 (on through the evening peak) | EUR 1924.73 | EUR 1556.36 (**19.1%** lower) | EUR 1410.92 (**26.7%** lower) |
+| 00:00 | EUR 1682.10 | EUR 1556.36 (**7.5%**) | EUR 1410.92 (**16.1%**) |
+| 22:00 | EUR 1617.56 | EUR 1556.36 (**3.8%**) | EUR 1410.92 (**12.8%**) |
+| 19:00, the cheapest fixed start in hindsight | EUR 1585.99 | EUR 1556.36 (**1.9%**) | EUR 1410.92 (**11.0%**) |
 
-With a single continuous night per zone (`max_light_blocks: 1`) the price-aware plan costs EUR 206.68: 19.4% below the 06:00 baseline but only 0.1% below the 22:00 baseline. On this data, splitting the light period during the day adds little; placing the night on the evening peak does most of the work.
+What this says, honestly:
 
-The baseline matters a lot. Much of the saving against a typical daytime schedule comes from simply moving the night into the evening peak; the rest comes from shedding the morning peak and from day-to-day adaptation. The size of the saving also scales with price volatility: on the two flat, windy days it is below 10%.
+* **The baseline matters more than the optimizer.** Against a daytime schedule most of the on/off saving comes from moving the night onto the evening peak. Against the best fixed schedule in hindsight, on/off shifting alone saves 1.9%.
+* **Dimming is where the robust gain is.** Moving PPFD within the lit hours uses the price spread inside the day, and saves 11% even against the best fixed schedule, at the same DLI. This assumes power scales linearly with PPFD at constant efficacy; LED efficacy usually rises slightly at lower drive current, which would favour dimming further.
+* **Splitting the light period earns part of it.** With one continuous night per zone (`max_light_blocks: 1`) the fixed-PPFD plan costs EUR 1600.22, 0.9% *more* than the best fixed schedule in hindsight, and the dimming plan EUR 1441.39 (9.1% less). The price-aware plan cannot know the best start hour in advance, the fixed one here is chosen with hindsight.
+* Savings are largest on volatile days (up to 80% on 25 December 2025) and small on flat ones.
 
 ## Quick start
 
@@ -62,20 +67,20 @@ git clone https://github.com/THAYW0/vertical-farm-light-scheduler.git
 cd vertical-farm-light-scheduler
 pip install -e ".[plot]"
 
-# schedule for one day from the bundled sample prices
-lightshift plan --date 2026-01-17 --chart schedule.png
+# one day of real NO4 prices (bundled), with a chart
+lightshift plan --date 2026-01-15 --chart schedule.png
 
-# compare with a fixed schedule over the whole sample
+# 90-day backtest against a fixed schedule
 lightshift backtest --chart backtest.png
 ```
 
 ```text
-Schedule for 2026-01-17 (Europe/Oslo, 60 min slots)
+Schedule for 2026-01-15 (Europe/Oslo, 60 min slots)
   Room blackout: 16:00 to 22:00
-  Propagation P ################......##  17.93 h  EUR   2.04
-  Lettuce       #######..#######......##  15.87 h  EUR   6.63
-  Basil         #########..#####......##  15.87 h  EUR   5.07
-  Cost: EUR 13.73 (fixed schedule EUR 23.40, 41.3% lower)
+  Propagation P ################......##  17.93 h  EUR   1.88
+  Lettuce       #######..#######......##  15.87 h  EUR   6.23
+  Basil         ##########..####......##  15.87 h  EUR   4.70
+  Cost: EUR 12.81 (fixed schedule EUR 14.52, 11.8% lower)
 ```
 
 ### Live prices
@@ -86,15 +91,21 @@ export ENTSOE_API_TOKEN=...
 lightshift plan --source entsoe            # tomorrow, zone from config (default NO4)
 
 # or the keyless hvakosterstrommen.no API (Norwegian zones NO1 to NO5)
-lightshift plan --source hvakosterstrommen --date 2026-01-17
+lightshift plan --source hvakosterstrommen --date 2026-01-15
+
+# download a history for any zone (energy-charts.info covers most of Europe, e.g. NL, DE-LU, BE)
+python scripts/fetch_prices.py --zone NL --source energy-charts --tz Europe/Amsterdam \
+    --start 2025-12-01 --end 2026-02-28 --out data/prices_nl.csv
 ```
 
 Both 15 minute (the day-ahead MTU since October 2025) and hourly prices are accepted and resampled to `schedule.resolution_minutes` (15, 30 or 60).
 
+The project page shows Norway NO4 and the Netherlands NL for the last 14 days, today and tomorrow (once published). The `update-live-prices` workflow refreshes them every day from hvakosterstrommen.no and energy-charts.info (Fraunhofer ISE, CC BY 4.0).
+
 Your own history works too: any CSV with `timestamp_utc,price_eur_mwh` rows.
 
 ```bash
-lightshift backtest --prices my_prices.csv --label "NO4, Jan 2025" --chart backtest.png
+lightshift backtest --prices my_prices.csv --label "NL, Jan 2026" --chart backtest.png
 ```
 
 ## Configuration
@@ -136,13 +147,13 @@ Infeasible combinations (for example a shift covering the whole day, or a photop
 ```json
 {
   "schema": "lightshift.schedule/v1",
-  "date": "2026-01-17",
-  "blackout": { "start": "2026-01-17T16:00+01:00", "end": "2026-01-17T22:00+01:00", "wraps_midnight": false },
+  "date": "2026-01-15",
+  "blackout": { "start": "2026-01-15T16:00+01:00", "end": "2026-01-15T22:00+01:00", "wraps_midnight": false },
   "events": [
-    { "at": "2026-01-17T06:58+01:00", "group": "lettuce", "relay": "R2", "state": "off" },
-    { "at": "2026-01-17T09:02+01:00", "group": "lettuce", "relay": "R2", "state": "on" }
+    { "at": "2026-01-15T06:58+01:00", "group": "lettuce", "relay": "R2", "state": "off" },
+    { "at": "2026-01-15T09:02+01:00", "group": "lettuce", "relay": "R2", "state": "on" }
   ],
-  "totals": { "cost_eur": 13.7322, "baseline_cost_eur": 23.4027, "savings_pct": 41.32 }
+  "totals": { "cost_eur": 12.8119, "baseline_cost_eur": 14.519, "savings_pct": 11.76 }
 }
 ```
 
@@ -163,7 +174,7 @@ src/lightshift/
   plot.py        charts
   cli.py         lightshift plan / lightshift backtest
 config/          example configuration
-data/            synthetic sample prices and the script that generates them
+data/            real NO4 price history, live windows (data/live), synthetic test prices
 docs/            project page (index.html + lightshift.js, a browser port checked against Python), charts
 tests/           pytest suite, including DP vs brute force
 ```
@@ -177,7 +188,7 @@ tests/           pytest suite, including DP vs brute force
 
 ## Background
 
-I first thought about this during my internship at GROWY, where my project focused on the vertical distribution of temperature and VPD across the growing levels, so price-aware lighting stayed on my list. I built this scheduler independently afterwards. The two-stage structure, synchronized blackout followed by selective peak shedding, follows the approach GFN R&D AS has described publicly for their facility in Northern Norway.
+I'm Yasar Ates, MSc Biosystems Engineering (Wageningen University & Research), now a Product Engineer at the Jan IngenHousz Institute working on a low-cost gas analyzer. During my MSc internship at GROWY my project focused on the vertical distribution of temperature and VPD across the growing levels; lighting is the largest energy load in that picture, so price-aware lighting stayed on my list. I built this scheduler independently afterwards. The two-stage structure, synchronized blackout followed by selective peak shedding, follows the approach GFN R&D AS has described publicly for their facility in Northern Norway.
 
 Feedback and ideas from growers and engineers are very welcome: open an issue.
 
