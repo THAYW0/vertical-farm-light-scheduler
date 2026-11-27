@@ -266,7 +266,11 @@ def parse_energy_charts(payload: dict) -> PriceSeries:
         n -= 1
     rows = list(zip(ts[:n], vals[:n]))
     if len(rows) < 2 or any(v is None for _, v in rows):
-        raise PriceSourceError("energy-charts.info returned missing prices")
+        gaps = [i for i, (_, v) in enumerate(rows) if v is None]
+        raise PriceSourceError(
+            f"energy-charts.info returned missing prices: {len(ts)} stamps, {len(vals)} prices, "
+            f"gaps at {gaps[:5]}, keys {sorted(payload)}"
+        )
     step = rows[1][0] - rows[0][0]
     for (a, _), (b, _) in zip(rows, rows[1:]):
         if b - a != step:
