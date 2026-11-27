@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Acknowledgement_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-1:acknowledgementdocument:7:0">
+  <Reason>
+    <code>999</code>
+    <text>No matching data found for Data item Day-ahead Prices</text>
+  </Reason>
+</Acknowledgement_MarketDocument>

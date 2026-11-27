@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lightshift"
+version = "0.1.0"
+description = "Price-aware grow light scheduling for vertical farms: synchronized blackout plus selective peak shedding on day-ahead prices."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0", "requests>=2.28"]
+keywords = ["vertical farming", "controlled environment agriculture", "demand response", "nord pool", "entso-e", "lighting"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+firebase = ["firebase-admin>=6.0"]
+dev = ["pytest>=7", "matplotlib>=3.7", "ruff>=0.4"]
+
+[project.scripts]
+lightshift = "lightshift.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B905"]

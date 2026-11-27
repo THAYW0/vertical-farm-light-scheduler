@@ -1,0 +1,100 @@
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from lightshift.prices import (
+    PriceSeries,
+    PriceSourceError,
+    fetch_entsoe,
+    fetch_hvakosterstrommen,
+    load_csv,
+    parse_entsoe_xml,
+    save_csv,
+)
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def test_resample_down_and_up():
+    s = PriceSeries(datetime(2026, 1, 1, tzinfo=timezone.utc), 15, (10, 20, 30, 40, 0, 0, 0, 4))
+    h = s.resample(60)
+    assert h.values == (25, 1)
+    assert h.resample(15).values == (25, 25, 25, 25, 1, 1, 1, 1)
+
+
+def test_entsoe_parse_quarter_hour_with_a03_gaps():
+    s = parse_entsoe_xml((FIX / "entsoe_a44_pt15m.xml").read_text())
+    assert s.resolution_minutes == 15
+    assert len(s.values) == 8
+    # positions 3 and 4 are omitted (A03): they repeat position 2
+    assert s.values[:5] == (50.0, 60.5, 60.5, 60.5, 80.0)
+    assert s.start == datetime(2026, 1, 16, 23, 0, tzinfo=timezone.utc)
+
+
+def test_entsoe_acknowledgement_raises():
+    xml = (FIX / "entsoe_ack.xml").read_text()
+    with pytest.raises(PriceSourceError, match="No matching data"):
+        parse_entsoe_xml(xml)
+
+
+class FakeResp:
+    def __init__(self, status=200, text="", payload=None):
+        self.status_code, self.text, self._payload = status, text, payload
+
+    def json(self):
+        return self._payload
+
+
+class FakeSession:
+    def __init__(self, resp):
+        self.resp, self.calls = resp, []
+
+    def get(self, url, params=None, timeout=None):
+        self.calls.append((url, params))
+        return self.resp
+
+
+def _day_xml():
+    points = "".join(
+        f"<Point><position>{i}</position><price.amount>{10 + i}</price.amount></Point>" for i in range(1, 25)
+    )
+    return (
+        '<Publication_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3">'
+        "<TimeSeries><Period><timeInterval><start>2026-01-16T23:00Z</start><end>2026-01-17T23:00Z</end>"
+        f"</timeInterval><resolution>PT60M</resolution>{points}</Period></TimeSeries>"
+        "</Publication_MarketDocument>"
+    )
+
+
+def test_fetch_entsoe_builds_request():
+    sess = FakeSession(FakeResp(text=_day_xml()))
+    s = fetch_entsoe("NO4", date(2026, 1, 17), "Europe/Oslo", token="t", session=sess)
+    _, params = sess.calls[0]
+    assert params["in_Domain"] == "10YNO-4--------1"
+    assert params["periodStart"] == "202601162300"
+    assert len(s.values) == 24 and s.values[0] == 11
+
+
+def test_fetch_entsoe_requires_token(monkeypatch):
+    monkeypatch.delenv("ENTSOE_API_TOKEN", raising=False)
+    with pytest.raises(PriceSourceError, match="token"):
+        fetch_entsoe("NO4", date(2026, 1, 17), "Europe/Oslo")
+
+
+def test_hvakosterstrommen():
+    payload = [{"EUR_per_kWh": 0.05 + h / 1000, "time_start": f"2026-01-17T{h:02d}:00:00+01:00"} for h in range(24)]
+    s = fetch_hvakosterstrommen("NO4", date(2026, 1, 17), session=FakeSession(FakeResp(payload=payload)))
+    assert s.values[0] == pytest.approx(50.0)
+    assert s.slice_local_day(date(2026, 1, 17), "Europe/Oslo").values == s.values
+
+
+def test_csv_roundtrip(tmp_path):
+    s = PriceSeries(datetime(2026, 1, 1, tzinfo=timezone.utc), 60, (1.5, 2.25, -3.0))
+    save_csv(s, tmp_path / "p.csv")
+    assert load_csv(tmp_path / "p.csv") == s
+
+
+def test_slice_missing_day_raises(sample_csv):
+    with pytest.raises(PriceSourceError):
+        load_csv(sample_csv).slice_local_day(date(2030, 1, 1), "Europe/Oslo")

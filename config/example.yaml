@@ -1,0 +1,63 @@
+# Example configuration for a single grow room with open racks.
+# All times are local wall-clock times in site.timezone.
+
+site:
+  name: Example vertical farm (Northern Norway)
+  bidding_zone: NO4          # NO1..NO5, SE1..SE4, FI, DK1, DK2
+  timezone: Europe/Oslo
+
+prices:
+  source: csv                # csv | entsoe | hvakosterstrommen
+  csv_path: data/sample_prices_no4.csv   # synthetic, see data/README.md
+  entsoe_token_env: ENTSOE_API_TOKEN
+
+schedule:
+  resolution_minutes: 60     # 60, 30 or 15 (day-ahead MTU is 15 min since Oct 2025)
+  room_dark_hours: 6         # protected, continuous, room-wide dark period
+  min_light_block_minutes: 60
+  min_dark_gap_minutes: 60   # shortest off period between two light blocks
+  max_light_blocks: 3        # per non-priority group per day
+  switch_buffer_minutes: 2   # relays switch inside the cheaper side of a boundary
+  photoperiod_tolerance_minutes: 10  # allowed shortfall caused by buffers (2 min per switch)
+  blackout_selection: max_price   # max_price (stage 1 as described) | exact
+  blackout_shift_margin_minutes: 60
+  baseline_lights_on: "06:00"     # fixed schedule used for the cost comparison
+
+staff:
+  shifts:
+    - { start: "07:00", end: "15:00" }
+  min_lit_groups: 2          # zones that must stay lit while people work
+
+groups:
+  - id: propagation
+    name: Propagation
+    photoperiod_hours: 18
+    power_kw: 2.4
+    priority: true           # never split or shed
+    relay: R1
+  - id: lettuce_a
+    name: Lettuce rack A
+    photoperiod_hours: 16
+    power_kw: 4.8
+    relay: R2
+  - id: lettuce_b
+    name: Lettuce rack B
+    photoperiod_hours: 16
+    power_kw: 4.8
+    relay: R3
+  - id: basil
+    name: Basil rack
+    photoperiod_hours: 16
+    power_kw: 3.6
+    relay: R4
+  - id: microgreens
+    name: Microgreens
+    photoperiod_hours: 14
+    power_kw: 2.0
+    relay: R5
+
+firebase:
+  enabled: false
+  database_url: https://your-project-default-rtdb.europe-west1.firebasedatabase.app
+  credentials_env: GOOGLE_APPLICATION_CREDENTIALS
+  path: lighting/schedules

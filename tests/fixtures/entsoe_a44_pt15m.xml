@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Publication_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3">
+  <type>A44</type>
+  <TimeSeries>
+    <curveType>A03</curveType>
+    <Period>
+      <timeInterval>
+        <start>2026-01-16T23:00Z</start>
+        <end>2026-01-17T01:00Z</end>
+      </timeInterval>
+      <resolution>PT15M</resolution>
+      <Point><position>1</position><price.amount>50.00</price.amount></Point>
+      <Point><position>2</position><price.amount>60.50</price.amount></Point>
+      <Point><position>5</position><price.amount>80.00</price.amount></Point>
+      <Point><position>6</position><price.amount>75.00</price.amount></Point>
+      <Point><position>7</position><price.amount>70.00</price.amount></Point>
+      <Point><position>8</position><price.amount>65.00</price.amount></Point>
+    </Period>
+  </TimeSeries>
+</Publication_MarketDocument>

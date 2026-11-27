@@ -1,0 +1,248 @@
+"""Day-ahead price sources.
+
+All sources return a :class:`PriceSeries` in EUR/MWh with timezone-aware UTC
+timestamps. Since 1 October 2025 the Nordic day-ahead market clears in 15-minute
+MTUs; both 15-minute and hourly inputs are supported and resampled to the
+scheduler resolution.
+"""
+
+from __future__ import annotations
+
+import csv
+import os
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
+HVAKOSTER_URL = "https://www.hvakosterstrommen.no/api/v1/prices/{y}/{m:02d}-{d:02d}_{zone}.json"
+
+# ENTSO-E EIC codes for the Nordic bidding zones most relevant here.
+EIC = {
+    "NO1": "10YNO-1--------2",
+    "NO2": "10YNO-2--------T",
+    "NO3": "10YNO-3--------J",
+    "NO4": "10YNO-4--------1",
+    "NO5": "10Y1001A1001A48H",
+    "SE1": "10Y1001A1001A44P",
+    "SE2": "10Y1001A1001A45N",
+    "SE3": "10Y1001A1001A46L",
+    "SE4": "10Y1001A1001A47J",
+    "FI": "10YFI-1--------U",
+    "DK1": "10YDK-1--------W",
+    "DK2": "10YDK-2--------M",
+}
+
+
+class PriceSourceError(RuntimeError):
+    """Raised when prices cannot be retrieved or parsed."""
+
+
+@dataclass(frozen=True)
+class PriceSeries:
+    """Contiguous price series. ``values[i]`` applies from ``start + i * resolution``."""
+
+    start: datetime  # tz-aware
+    resolution_minutes: int
+    values: tuple[float, ...]  # EUR/MWh
+
+    def __post_init__(self) -> None:
+        if self.start.tzinfo is None:
+            raise ValueError("PriceSeries.start must be timezone-aware")
+
+    @property
+    def end(self) -> datetime:
+        return self.start + timedelta(minutes=self.resolution_minutes * len(self.values))
+
+    def timestamps(self) -> list[datetime]:
+        step = timedelta(minutes=self.resolution_minutes)
+        return [self.start + i * step for i in range(len(self.values))]
+
+    def resample(self, resolution_minutes: int) -> PriceSeries:
+        """Average down (e.g. 15 -> 60 min) or repeat up (60 -> 15 min)."""
+        src = self.resolution_minutes
+        if resolution_minutes == src:
+            return self
+        if resolution_minutes > src:
+            if resolution_minutes % src:
+                raise ValueError("target resolution must be a multiple of the source")
+            k = resolution_minutes // src
+            if len(self.values) % k:
+                raise ValueError("series length is not a whole number of target slots")
+            vals = tuple(sum(self.values[i : i + k]) / k for i in range(0, len(self.values), k))
+        else:
+            if src % resolution_minutes:
+                raise ValueError("source resolution must be a multiple of the target")
+            k = src // resolution_minutes
+            vals = tuple(v for v in self.values for _ in range(k))
+        return PriceSeries(self.start, resolution_minutes, vals)
+
+    def slice_local_day(self, day: date, tz: str) -> PriceSeries:
+        """Return the slots covering local calendar ``day`` (23/24/25 h around DST)."""
+        zone = ZoneInfo(tz)
+        lo = datetime.combine(day, datetime.min.time(), zone).astimezone(timezone.utc)
+        hi = datetime.combine(day + timedelta(days=1), datetime.min.time(), zone).astimezone(timezone.utc)
+        if lo < self.start or hi > self.end:
+            raise PriceSourceError(f"prices do not cover {day.isoformat()} ({tz})")
+        step = timedelta(minutes=self.resolution_minutes)
+        i0 = int((lo - self.start) / step)
+        i1 = int((hi - self.start) / step)
+        return PriceSeries(lo, self.resolution_minutes, self.values[i0:i1])
+
+    def local_days(self, tz: str) -> list[date]:
+        """Local calendar days fully covered by the series."""
+        zone = ZoneInfo(tz)
+        first = self.start.astimezone(zone).date()
+        last = self.end.astimezone(zone).date()
+        out = []
+        d = first
+        while d <= last:
+            try:
+                self.slice_local_day(d, tz)
+                out.append(d)
+            except PriceSourceError:
+                pass
+            d += timedelta(days=1)
+        return out
+
+
+# --------------------------------------------------------------------------- CSV
+
+
+def load_csv(path: str | Path) -> PriceSeries:
+    """Load ``timestamp_utc,price_eur_mwh`` rows (ISO 8601 timestamps, equally spaced)."""
+    rows: list[tuple[datetime, float]] = []
+    with open(path, newline="") as fh:
+        for row in csv.DictReader(fh):
+            ts = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            rows.append((ts.astimezone(timezone.utc), float(row["price_eur_mwh"])))
+    if len(rows) < 2:
+        raise PriceSourceError(f"{path}: need at least two price rows")
+    rows.sort()
+    step = rows[1][0] - rows[0][0]
+    for (a, _), (b, _) in zip(rows, rows[1:]):
+        if b - a != step:
+            raise PriceSourceError(f"{path}: timestamps are not equally spaced near {a.isoformat()}")
+    return PriceSeries(rows[0][0], int(step.total_seconds() // 60), tuple(v for _, v in rows))
+
+
+def save_csv(series: PriceSeries, path: str | Path) -> None:
+    with open(path, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["timestamp_utc", "price_eur_mwh"])
+        for ts, v in zip(series.timestamps(), series.values):
+            w.writerow([ts.strftime("%Y-%m-%dT%H:%M:%SZ"), f"{v:.2f}"])
+
+
+# ---------------------------------------------------------------------- ENTSO-E
+
+_RES = {"PT15M": 15, "PT30M": 30, "PT60M": 60}
+
+
+def parse_entsoe_xml(xml_text: str) -> PriceSeries:
+    """Parse an ENTSO-E A44 (day-ahead prices) Publication_MarketDocument.
+
+    Handles curve type A03 (positions omitted when the price repeats) by
+    forward-filling, and joins multiple TimeSeries/Periods into one series.
+    """
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise PriceSourceError(f"ENTSO-E response is not valid XML: {exc}") from exc
+    for el in root.iter():  # drop namespaces; the schema version changes over time
+        el.tag = el.tag.rsplit("}", 1)[-1]
+    if root.tag == "Acknowledgement_MarketDocument":
+        reason = root.findtext(".//text", default="unknown reason")
+        raise PriceSourceError(f"ENTSO-E returned no data: {reason}")
+
+    def _ts(text: str | None) -> datetime:
+        if not text:
+            raise PriceSourceError("ENTSO-E period without timeInterval")
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+    points: dict[datetime, float] = {}
+    resolution = None
+    for period in root.iter("Period"):
+        start = _ts(period.findtext("timeInterval/start"))
+        end = _ts(period.findtext("timeInterval/end"))
+        res = _RES.get(period.findtext("resolution") or "")
+        if res is None:
+            raise PriceSourceError("unsupported ENTSO-E resolution")
+        if resolution not in (None, res):
+            raise PriceSourceError("mixed resolutions in ENTSO-E response")
+        resolution = res
+        step = timedelta(minutes=res)
+        n = int((end - start) / step)
+        raw = {int(p.findtext("position")): float(p.findtext("price.amount")) for p in period.findall("Point")}
+        if 1 not in raw:
+            raise PriceSourceError("ENTSO-E period is missing position 1")
+        last = raw[1]
+        for pos in range(1, n + 1):
+            last = raw.get(pos, last)
+            points[start + (pos - 1) * step] = last
+    if not points or resolution is None:
+        raise PriceSourceError("ENTSO-E response contained no prices")
+    ordered = sorted(points)
+    step = timedelta(minutes=resolution)
+    for a, b in zip(ordered, ordered[1:]):
+        if b - a != step:
+            raise PriceSourceError(f"gap in ENTSO-E prices at {a.isoformat()}")
+    return PriceSeries(ordered[0], resolution, tuple(points[t] for t in ordered))
+
+
+def fetch_entsoe(zone: str, day: date, tz: str, token: str | None = None, session=None) -> PriceSeries:
+    """Fetch day-ahead prices for local ``day`` from the ENTSO-E Transparency Platform."""
+    token = token or os.environ.get("ENTSOE_API_TOKEN")
+    if not token:
+        raise PriceSourceError("ENTSO-E needs an API token (set ENTSOE_API_TOKEN)")
+    if zone not in EIC:
+        raise PriceSourceError(f"unknown bidding zone {zone!r}")
+    zinfo = ZoneInfo(tz)
+    lo = datetime.combine(day, datetime.min.time(), zinfo).astimezone(timezone.utc)
+    hi = datetime.combine(day + timedelta(days=1), datetime.min.time(), zinfo).astimezone(timezone.utc)
+    params = {
+        "securityToken": token,
+        "documentType": "A44",
+        "in_Domain": EIC[zone],
+        "out_Domain": EIC[zone],
+        "periodStart": lo.strftime("%Y%m%d%H%M"),
+        "periodEnd": hi.strftime("%Y%m%d%H%M"),
+    }
+    http = session or requests
+    resp = http.get(ENTSOE_URL, params=params, timeout=30)
+    if resp.status_code != 200 and "Acknowledgement" not in resp.text:
+        raise PriceSourceError(f"ENTSO-E HTTP {resp.status_code}")
+    return parse_entsoe_xml(resp.text).slice_local_day(day, tz)
+
+
+# ------------------------------------------------------------- hvakosterstrommen
+
+
+def parse_hvakosterstrommen(payload: list[dict]) -> PriceSeries:
+    """Parse the hvakosterstrommen.no JSON (EUR_per_kWh, excl. VAT)."""
+    if not payload:
+        raise PriceSourceError("empty price payload")
+    rows = sorted(
+        (datetime.fromisoformat(r["time_start"]).astimezone(timezone.utc), float(r["EUR_per_kWh"]) * 1000.0)
+        for r in payload
+    )
+    step = rows[1][0] - rows[0][0] if len(rows) > 1 else timedelta(hours=1)
+    return PriceSeries(rows[0][0], int(step.total_seconds() // 60), tuple(v for _, v in rows))
+
+
+def fetch_hvakosterstrommen(zone: str, day: date, session=None) -> PriceSeries:
+    """Keyless public API for Norwegian zones NO1 to NO5 (data from ENTSO-E)."""
+    if not zone.startswith("NO"):
+        raise PriceSourceError("hvakosterstrommen.no only covers NO1 to NO5")
+    http = session or requests
+    url = HVAKOSTER_URL.format(y=day.year, m=day.month, d=day.day, zone=zone)
+    resp = http.get(url, timeout=30)
+    if resp.status_code != 200:
+        raise PriceSourceError(f"hvakosterstrommen.no HTTP {resp.status_code}")
+    return parse_hvakosterstrommen(resp.json())
