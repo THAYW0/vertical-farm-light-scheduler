@@ -255,28 +255,45 @@ def fetch_hvakosterstrommen(zone: str, day: date, session=None) -> PriceSeries:
 # --------------------------------------------------------------- energy-charts
 
 
-def parse_energy_charts(payload: dict) -> PriceSeries:
-    """Parse the energy-charts.info ``/price`` response (EUR/MWh, unix seconds)."""
-    ts = payload.get("unix_seconds") or []
-    vals = payload.get("price") or []
-    # Slots that are not published yet (tomorrow before ~13:00 CET) come as null
-    # at the end; a gap in the middle is an error.
-    n = len(vals)
+def parse_energy_charts(payload: dict, max_gap_slots: int = 16) -> PriceSeries:
+    """Parse the energy-charts.info ``/price`` response (EUR/MWh, unix seconds).
+
+    Slots that are not published yet come as null at the end and are dropped.
+    Short gaps inside the series (up to ``max_gap_slots``, 4 h at 15 min) are
+    filled by linear interpolation and reported on ``filled_slots``; longer
+    gaps raise.
+    """
+    ts = list(payload.get("unix_seconds") or [])
+    vals = list(payload.get("price") or [])
+    n = min(len(ts), len(vals))
     while n and vals[n - 1] is None:
         n -= 1
-    rows = list(zip(ts[:n], vals[:n]))
-    if len(rows) < 2 or any(v is None for _, v in rows):
-        gaps = [i for i, (_, v) in enumerate(rows) if v is None]
-        raise PriceSourceError(
-            f"energy-charts.info returned missing prices: {len(ts)} stamps, {len(vals)} prices, "
-            f"gaps at {gaps[:5]}, keys {sorted(payload)}"
-        )
-    step = rows[1][0] - rows[0][0]
-    for (a, _), (b, _) in zip(rows, rows[1:]):
+    ts, vals = ts[:n], vals[:n]
+    if n < 2 or vals[0] is None:
+        raise PriceSourceError("energy-charts.info returned no usable prices")
+    step = ts[1] - ts[0]
+    for a, b in zip(ts, ts[1:]):
         if b - a != step:
             raise PriceSourceError("energy-charts.info prices are not equally spaced")
-    start = datetime.fromtimestamp(rows[0][0], tz=timezone.utc)
-    return PriceSeries(start, int(step // 60), tuple(float(v) for _, v in rows))
+    filled = 0
+    i = 0
+    while i < n:
+        if vals[i] is not None:
+            i += 1
+            continue
+        j = i
+        while vals[j] is None:
+            j += 1
+        if j - i > max_gap_slots:
+            raise PriceSourceError(f"energy-charts.info gap of {j - i} slots at {ts[i]}")
+        lo, hi = vals[i - 1], vals[j]
+        for k in range(i, j):
+            vals[k] = lo + (hi - lo) * (k - i + 1) / (j - i + 1)
+        filled += j - i
+        i = j
+    series = PriceSeries(datetime.fromtimestamp(ts[0], tz=timezone.utc), int(step // 60), tuple(float(v) for v in vals))
+    object.__setattr__(series, "filled_slots", filled)
+    return series
 
 
 def fetch_energy_charts_range(zone: str, first: date, last: date, session=None) -> PriceSeries:

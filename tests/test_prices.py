@@ -114,7 +114,9 @@ def test_energy_charts_parse_and_slice():
 def test_energy_charts_missing_values_raise():
     from lightshift.prices import parse_energy_charts
 
+    filled = parse_energy_charts({"unix_seconds": [0, 900, 1800], "price": [1.0, None, 2.0]})
+    assert filled.values == (1.0, 1.5, 2.0) and filled.filled_slots == 1
     with pytest.raises(PriceSourceError):
-        parse_energy_charts({"unix_seconds": [0, 900, 1800], "price": [1.0, None, 2.0]})
+        parse_energy_charts({"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, None, None, 2.0]}, max_gap_slots=1)
     trailing = parse_energy_charts({"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, 2.0, None, None]})
     assert trailing.values == (1.0, 2.0)

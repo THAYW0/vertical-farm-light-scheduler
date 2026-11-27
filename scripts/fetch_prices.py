@@ -71,6 +71,8 @@ def main() -> None:
         for attempt in range(4):
             try:
                 bulk = fetch_energy_charts_range(args.zone, args.start, args.end)
+                if getattr(bulk, "filled_slots", 0):
+                    print(f"note: {bulk.filled_slots} missing slots filled by linear interpolation")
                 break
             except (PriceSourceError, OSError) as exc:
                 if attempt == 3:
