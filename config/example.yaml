@@ -31,7 +31,8 @@ staff:
 
 # Electrical power per group is derived from the light target:
 #   P = PPFD x area / (LED efficacy x canopy utilization)
-# A group may also give power_kw directly instead of ppfd and area_m2.
+# A group may give dli (mol m-2 d-1) instead of ppfd; it becomes the average
+# PPFD over the photoperiod. It may also give power_kw directly instead of ppfd and area_m2.
 lighting:
   led_efficacy_umol_per_j: 2.8   # fixture PPE, umol/J
   canopy_utilization: 0.9        # share of emitted photons reaching the canopy

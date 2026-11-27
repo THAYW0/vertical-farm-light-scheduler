@@ -189,3 +189,14 @@ def test_dimming_with_a_degenerate_range_is_constant():
     )
     plan = plan_day(cfg, day_series(EVENING_PEAK))  # degenerate range is fine: constant PPFD
     assert set(q for q in plan.groups[0].ppfd if q) == {250}
+
+
+def test_dli_in_config_becomes_average_ppfd():
+    from lightshift.config import ConfigError, config_from_dict
+
+    g = {"id": "a", "photoperiod_hours": 16, "dli": 14.4, "area_m2": 100}
+    cfg = config_from_dict({"groups": [g]})
+    assert cfg.groups[0].ppfd == pytest.approx(250)
+    assert cfg.groups[0].dli == pytest.approx(14.4)
+    with pytest.raises(ConfigError):
+        config_from_dict({"groups": [g | {"ppfd": 250}]})

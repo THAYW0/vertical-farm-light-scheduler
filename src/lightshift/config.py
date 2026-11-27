@@ -168,8 +168,19 @@ def load_config(path: str | Path) -> Config:
 
 
 def _group(g: dict[str, Any], lighting: Lighting) -> LightingGroup:
-    """A group gives either ``power_kw`` directly or ``ppfd`` and ``area_m2``."""
+    """A group gives either ``power_kw`` directly, or ``ppfd`` (or ``dli``) and ``area_m2``.
+
+    ``dli`` (mol m-2 d-1) is converted to the average PPFD over the photoperiod:
+    PPFD = DLI / (photoperiod_hours * 0.0036).
+    """
+    hours = float(g["photoperiod_hours"])
     ppfd = float(g["ppfd"]) if g.get("ppfd") is not None else None
+    if g.get("dli") is not None:
+        if ppfd is not None:
+            raise ConfigError(f"group {g['id']}: give ppfd or dli, not both")
+        if float(g["dli"]) <= 0 or hours <= 0:
+            raise ConfigError(f"group {g['id']}: dli and photoperiod_hours must be > 0")
+        ppfd = float(g["dli"]) / (hours * 0.0036)
     area = float(g["area_m2"]) if g.get("area_m2") is not None else None
     if "power_kw" in g:
         power = float(g["power_kw"])
@@ -178,11 +189,11 @@ def _group(g: dict[str, Any], lighting: Lighting) -> LightingGroup:
             raise ConfigError(f"group {g['id']}: ppfd and area_m2 must be > 0")
         power = lighting.power_kw(ppfd, area)
     else:
-        raise ConfigError(f"group {g['id']}: give power_kw, or ppfd and area_m2")
+        raise ConfigError(f"group {g['id']}: give power_kw, or ppfd (or dli) and area_m2")
     return LightingGroup(
         id=str(g["id"]),
         name=str(g.get("name", g["id"])),
-        photoperiod_hours=float(g["photoperiod_hours"]),
+        photoperiod_hours=hours,
         power_kw=power,
         priority=bool(g.get("priority", False)),
         relay=g.get("relay"),
