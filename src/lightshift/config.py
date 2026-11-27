@@ -44,10 +44,29 @@ class LightingGroup:
     power_kw: float
     priority: bool = False
     relay: str | None = None
+    ppfd: float | None = None  # target canopy PPFD, umol m-2 s-1
+    area_m2: float | None = None  # lit canopy area
 
     @property
     def photoperiod_minutes(self) -> int:
         return round(self.photoperiod_hours * 60)
+
+    @property
+    def dli(self) -> float | None:
+        """Daily light integral at the target PPFD, mol m-2 d-1."""
+        return None if self.ppfd is None else self.ppfd * self.photoperiod_hours * 3600 / 1e6
+
+
+@dataclass(frozen=True)
+class Lighting:
+    """Fixture data used to derive electrical power from a PPFD target."""
+
+    led_efficacy_umol_per_j: float = 2.8
+    canopy_utilization: float = 0.9  # share of emitted photons that reach the canopy
+
+    def power_kw(self, ppfd: float, area_m2: float) -> float:
+        """P = PPFD x A / (efficacy x utilization)."""
+        return ppfd * area_m2 / (self.led_efficacy_umol_per_j * self.canopy_utilization) / 1000
 
 
 @dataclass(frozen=True)
@@ -95,6 +114,7 @@ class Config:
     staff: StaffSettings = field(default_factory=StaffSettings)
     prices: PriceSettings = field(default_factory=PriceSettings)
     firebase: FirebaseSettings = field(default_factory=FirebaseSettings)
+    lighting: Lighting = field(default_factory=Lighting)
 
     def validate(self) -> None:
         s = self.schedule
@@ -136,6 +156,30 @@ def load_config(path: str | Path) -> Config:
     return config_from_dict(raw)
 
 
+def _group(g: dict[str, Any], lighting: Lighting) -> LightingGroup:
+    """A group gives either ``power_kw`` directly or ``ppfd`` and ``area_m2``."""
+    ppfd = float(g["ppfd"]) if g.get("ppfd") is not None else None
+    area = float(g["area_m2"]) if g.get("area_m2") is not None else None
+    if "power_kw" in g:
+        power = float(g["power_kw"])
+    elif ppfd is not None and area is not None:
+        if ppfd <= 0 or area <= 0:
+            raise ConfigError(f"group {g['id']}: ppfd and area_m2 must be > 0")
+        power = lighting.power_kw(ppfd, area)
+    else:
+        raise ConfigError(f"group {g['id']}: give power_kw, or ppfd and area_m2")
+    return LightingGroup(
+        id=str(g["id"]),
+        name=str(g.get("name", g["id"])),
+        photoperiod_hours=float(g["photoperiod_hours"]),
+        power_kw=power,
+        priority=bool(g.get("priority", False)),
+        relay=g.get("relay"),
+        ppfd=ppfd,
+        area_m2=area,
+    )
+
+
 def config_from_dict(raw: dict[str, Any]) -> Config:
     site = raw.get("site", {})
     sched = dict(raw.get("schedule", {}))
@@ -147,17 +191,10 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
         for s in staff_raw.get("shifts", [])
     )
     try:
-        groups = tuple(
-            LightingGroup(
-                id=str(g["id"]),
-                name=str(g.get("name", g["id"])),
-                photoperiod_hours=float(g["photoperiod_hours"]),
-                power_kw=float(g["power_kw"]),
-                priority=bool(g.get("priority", False)),
-                relay=g.get("relay"),
-            )
-            for g in raw.get("groups", [])
-        )
+        lighting = Lighting(**raw.get("lighting", {}))
+        if lighting.led_efficacy_umol_per_j <= 0 or not 0 < lighting.canopy_utilization <= 1:
+            raise ConfigError("lighting: efficacy must be > 0 and canopy_utilization in (0, 1]")
+        groups = tuple(_group(g, lighting) for g in raw.get("groups", []))
         cfg = Config(
             site_name=site.get("name", "Vertical farm"),
             bidding_zone=site.get("bidding_zone", "NO4"),
@@ -167,6 +204,7 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
             staff=StaffSettings(shifts=shifts, min_lit_groups=int(staff_raw.get("min_lit_groups", 1))),
             prices=PriceSettings(**raw.get("prices", {})),
             firebase=FirebaseSettings(**raw.get("firebase", {})),
+            lighting=lighting,
         )
     except (KeyError, TypeError) as exc:
         raise ConfigError(f"invalid configuration: {exc}") from exc

@@ -28,32 +28,44 @@ staff:
     - { start: "07:00", end: "15:00" }
   min_lit_groups: 2          # zones that must stay lit while people work
 
+# Electrical power per group is derived from the light target:
+#   P = PPFD x area / (LED efficacy x canopy utilization)
+# A group may also give power_kw directly instead of ppfd and area_m2.
+lighting:
+  led_efficacy_umol_per_j: 2.8   # fixture PPE, umol/J
+  canopy_utilization: 0.9        # share of emitted photons reaching the canopy
+
 groups:
   - id: propagation
     name: Propagation
     photoperiod_hours: 18
-    power_kw: 2.4
+    ppfd: 200                # umol m-2 s-1 -> DLI 13.0 mol m-2 d-1
+    area_m2: 30
     priority: true           # never split or shed
     relay: R1
   - id: lettuce_a
     name: Lettuce rack A
     photoperiod_hours: 16
-    power_kw: 4.8
+    ppfd: 250                # DLI 14.4
+    area_m2: 50
     relay: R2
   - id: lettuce_b
     name: Lettuce rack B
     photoperiod_hours: 16
-    power_kw: 4.8
+    ppfd: 250
+    area_m2: 50
     relay: R3
   - id: basil
     name: Basil rack
     photoperiod_hours: 16
-    power_kw: 3.6
+    ppfd: 300                # DLI 17.3
+    area_m2: 30
     relay: R4
   - id: microgreens
     name: Microgreens
     photoperiod_hours: 14
-    power_kw: 2.0
+    ppfd: 150                # DLI 7.6
+    area_m2: 35
     relay: R5
 
 firebase:

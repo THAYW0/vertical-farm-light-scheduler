@@ -1,7 +1,7 @@
 {
   "schema": "lightshift.schedule/v1",
   "generator": "lightshift 0.1.0",
-  "generated_at": "2026-11-27T22:20:41+00:00",
+  "generated_at": "2026-11-27T22:58:42+00:00",
   "site": "Example vertical farm (Northern Norway)",
   "bidding_zone": "NO4",
   "date": "2026-01-17",
@@ -72,10 +72,14 @@
       "name": "Propagation",
       "relay": "R1",
       "priority": true,
+      "ppfd_umol_m2_s": 200.0,
+      "area_m2": 30.0,
+      "power_kw": 2.381,
+      "dli_target_mol_m2_d": 12.96,
       "photoperiod_target_min": 1080,
       "photoperiod_delivered_min": 1076,
-      "energy_kwh": 43.2,
-      "cost_eur": 2.0535,
+      "energy_kwh": 42.857,
+      "cost_eur": 2.0372,
       "slots": "111111111111111100000011",
       "intervals": [
         {
@@ -93,10 +97,14 @@
       "name": "Lettuce rack A",
       "relay": "R2",
       "priority": false,
+      "ppfd_umol_m2_s": 250.0,
+      "area_m2": 50.0,
+      "power_kw": 4.96,
+      "dli_target_mol_m2_d": 14.4,
       "photoperiod_target_min": 960,
       "photoperiod_delivered_min": 952,
-      "energy_kwh": 76.8,
-      "cost_eur": 3.2075,
+      "energy_kwh": 79.365,
+      "cost_eur": 3.3146,
       "slots": "111111100111111100000011",
       "intervals": [
         {
@@ -118,10 +126,14 @@
       "name": "Lettuce rack B",
       "relay": "R3",
       "priority": false,
+      "ppfd_umol_m2_s": 250.0,
+      "area_m2": 50.0,
+      "power_kw": 4.96,
+      "dli_target_mol_m2_d": 14.4,
       "photoperiod_target_min": 960,
       "photoperiod_delivered_min": 952,
-      "energy_kwh": 76.8,
-      "cost_eur": 3.1566,
+      "energy_kwh": 79.365,
+      "cost_eur": 3.2621,
       "slots": "111111110011111100000011",
       "intervals": [
         {
@@ -143,10 +155,14 @@
       "name": "Basil rack",
       "relay": "R4",
       "priority": false,
+      "ppfd_umol_m2_s": 300.0,
+      "area_m2": 30.0,
+      "power_kw": 3.571,
+      "dli_target_mol_m2_d": 17.28,
       "photoperiod_target_min": 960,
       "photoperiod_delivered_min": 952,
-      "energy_kwh": 57.6,
-      "cost_eur": 2.5532,
+      "energy_kwh": 57.143,
+      "cost_eur": 2.5329,
       "slots": "111111111001111100000011",
       "intervals": [
         {
@@ -168,10 +184,14 @@
       "name": "Microgreens",
       "relay": "R5",
       "priority": false,
+      "ppfd_umol_m2_s": 150.0,
+      "area_m2": 35.0,
+      "power_kw": 2.083,
+      "dli_target_mol_m2_d": 7.56,
       "photoperiod_target_min": 840,
       "photoperiod_delivered_min": 832,
-      "energy_kwh": 28.0,
-      "cost_eur": 1.0437,
+      "energy_kwh": 29.167,
+      "cost_eur": 1.0871,
       "slots": "111111100001111100000011",
       "intervals": [
         {
@@ -335,10 +355,10 @@
     }
   ],
   "totals": {
-    "energy_kwh": 282.4,
-    "cost_eur": 12.0144,
-    "baseline_cost_eur": 20.9982,
-    "savings_eur": 8.9838,
-    "savings_pct": 42.78
+    "energy_kwh": 287.897,
+    "cost_eur": 12.2339,
+    "baseline_cost_eur": 21.4142,
+    "savings_eur": 9.1803,
+    "savings_pct": 42.87
   }
 }

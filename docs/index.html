@@ -114,20 +114,24 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .seg button { font: 500 13px Inter, sans-serif; padding: 7px 12px; border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
 .planner { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 18px; }
-.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 16px; margin-bottom: 14px; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 16px; margin-bottom: 14px; }
 @media (max-width: 760px) { .pgrid { grid-template-columns: 1fr 1fr; } }
 .pgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .planner input, .planner select { font: 500 14px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border);
   border-radius: 7px; padding: 7px 9px; width: 100%; min-width: 0; }
 .planner input:focus, .planner select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .gtable td, .gtable th { padding: 6px 8px; }
+.gtable { min-width: 640px; }
+.gtable th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.gtable td.calc { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
 .gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
 th.c, td.c { text-align: center; }
 @media (max-width: 560px) {
   .gtable td, .gtable th { padding: 5px 3px; font-size: 13px; }
   .gtable th { font-size: 10px; letter-spacing: .02em; }
-  .gtable input[type=number] { max-width: 58px; padding: 6px 5px; font-size: 13px; }
+  .gtable input[type=number] { max-width: 62px; padding: 6px 5px; font-size: 13px; }
+  .gtable { min-width: 560px; }
 }
 .prow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 .hint { font-size: 12.5px; color: var(--text-3); margin: 0; flex: 1 1 280px; }
@@ -248,15 +252,17 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
             <select id="inBlocks"><option value="3" selected>Split allowed (max 3 blocks)</option><option value="1">Single continuous night</option></select>
           </label>
           <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
+          <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"></label>
+          <label>Photons reaching canopy (%)<input type="number" id="inUtil" min="10" max="100" step="1" value="90"></label>
         </div>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">kW</th><th class="c">Priority</th></tr></thead>
+            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">PPFD (µmol/m²/s)</th><th class="r">Area (m²)</th><th class="r">DLI (mol/m²/d)</th><th class="r">Power (kW)</th><th class="c">Priority</th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
         <div class="prow">
-          <p class="hint">Set shift start equal to shift end for no shift. Priority zones are never split. Photoperiod plus dark period must fit in 24 h.</p>
+          <p class="hint">Power = PPFD × area ÷ (efficacy × share reaching canopy). DLI = PPFD × photoperiod; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -324,14 +330,14 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 <section id="results">
   <div class="wrap">
     <h2>What the simulation says</h2>
-    <p class="sub">Same 14 synthetic days and the same five-zone room (17.6 kW), against three fixed baselines.</p>
+    <p class="sub">Same 14 synthetic days and the same five-zone room (18.0 kW), against three fixed baselines.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Fixed baseline</th><th class="r">Fixed cost</th><th class="r">Price-aware cost</th><th class="r">Difference</th></tr></thead>
         <tbody id="baseRows"></tbody>
       </table>
     </div>
-    <p class="callout">The baseline matters more than the optimizer. Much of the saving against a daytime schedule comes from moving the night into the evening peak; against a schedule that is already dark in the evening the gain is single digits, and it shrinks further on flat, windy days.</p>
+    <p class="callout">The baseline matters more than the optimizer. Much of the saving against a daytime schedule comes from moving the night into the evening peak; against a schedule that is already dark in the evening the gain is single digits, and it shrinks further on flat, windy days. With a single continuous night per zone, the price-aware plan is only 0.1% cheaper than a fixed schedule starting at 22:00: splitting the light period is what earns the rest.</p>
   </div>
 </section>
 
@@ -422,10 +428,15 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inDark").value = String(cfg.schedule.room_dark_hours);
     $("inBlocks").value = String(cfg.schedule.max_light_blocks > 1 ? 3 : 1);
     $("inFixedOn").value = cfg.schedule.baseline_lights_on;
+    $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
+    $("inUtil").value = Math.round(cfg.lighting.canopy_utilization * 100);
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
       <td>${esc(g.name)}</td>
       <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
-      <td class="r"><input type="number" data-i="${i}" data-k="power_kw" min="0" max="100" step="0.1" value="${g.power_kw}" aria-label="${esc(g.name)} power in kW"></td>
+      <td class="r"><input type="number" data-i="${i}" data-k="ppfd" min="10" max="2000" step="10" value="${g.ppfd}" aria-label="${esc(g.name)} PPFD"></td>
+      <td class="r"><input type="number" data-i="${i}" data-k="area_m2" min="1" max="10000" step="1" value="${g.area_m2}" aria-label="${esc(g.name)} area in square metres"></td>
+      <td class="r calc" data-dli="${i}"></td>
+      <td class="r calc" data-kw="${i}"></td>
       <td class="c"><input type="checkbox" data-i="${i}" data-k="priority" ${g.priority ? "checked" : ""} aria-label="${esc(g.name)} priority"></td></tr>`).join("");
   }
   function readForm() {
@@ -436,10 +447,18 @@ lightshift plan --source entsoe --sync firebase</pre>
     cfg.schedule.room_dark_hours = +$("inDark").value;
     cfg.schedule.max_light_blocks = +$("inBlocks").value;
     cfg.schedule.baseline_lights_on = ($("inFixedOn").value || "06:00").slice(0, 2) + ":00";
+    cfg.lighting.led_efficacy_umol_per_j = parseFloat($("inEff").value);
+    cfg.lighting.canopy_utilization = parseFloat($("inUtil").value) / 100;
     document.querySelectorAll("#gRows input").forEach((el) => {
       const g = cfg.groups[+el.dataset.i];
       if (el.dataset.k === "priority") g.priority = el.checked;
       else g[el.dataset.k] = parseFloat(el.value);
+    });
+    cfg.groups.forEach((g, i) => {
+      const ok = g.ppfd > 0 && g.area_m2 > 0 && cfg.lighting.led_efficacy_umol_per_j > 0 && cfg.lighting.canopy_utilization > 0;
+      const dli = g.ppfd * g.photoperiod_hours * 0.0036;
+      document.querySelector(`[data-dli="${i}"]`).textContent = ok && dli > 0 ? dli.toFixed(1) : "–";
+      document.querySelector(`[data-kw="${i}"]`).textContent = ok ? Lightshift.powerKw(cfg.lighting, g.ppfd, g.area_m2).toFixed(2) : "–";
     });
     return cfg;
   }

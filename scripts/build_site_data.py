@@ -64,12 +64,18 @@ def config_to_js(cfg) -> dict:
             "shifts": [{"start": f"{x.start:%H:%M}", "end": f"{x.end:%H:%M}"} for x in cfg.staff.shifts],
             "min_lit_groups": cfg.staff.min_lit_groups,
         },
+        "lighting": {
+            "led_efficacy_umol_per_j": cfg.lighting.led_efficacy_umol_per_j,
+            "canopy_utilization": cfg.lighting.canopy_utilization,
+        },
         "groups": [
             {
                 "id": g.id,
                 "name": g.name,
                 "photoperiod_hours": g.photoperiod_hours,
                 "power_kw": g.power_kw,
+                "ppfd": g.ppfd,
+                "area_m2": g.area_m2,
                 "priority": g.priority,
             }
             for g in cfg.groups

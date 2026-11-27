@@ -168,7 +168,26 @@
     });
   }
 
+  /** P = PPFD x area / (efficacy x utilization), same formula as the Python config. */
+  function powerKw(lighting, ppfd, area) {
+    return (ppfd * area) / (lighting.led_efficacy_umol_per_j * lighting.canopy_utilization) / 1000;
+  }
+
+  function withPower(cfg) {
+    const L = cfg.lighting || { led_efficacy_umol_per_j: 2.8, canopy_utilization: 0.9 };
+    if (!(L.led_efficacy_umol_per_j > 0)) throw new Error("LED efficacy must be above 0 umol/J.");
+    if (!(L.canopy_utilization > 0 && L.canopy_utilization <= 1)) throw new Error("Canopy utilization must be between 0 and 1.");
+    for (const g of cfg.groups) {
+      if (g.ppfd != null && g.area_m2 != null) {
+        if (!(g.ppfd > 0) || !(g.area_m2 > 0)) throw new Error(`${g.name}: PPFD and area must be above 0.`);
+        g.power_kw = powerKw(L, g.ppfd, g.area_m2);
+      }
+    }
+    return cfg;
+  }
+
   function validate(cfg) {
+    withPower(cfg);
     const s = cfg.schedule;
     if (!cfg.groups.length) throw new Error("Add at least one lighting group.");
     for (const g of cfg.groups) {
@@ -207,6 +226,7 @@
 
   /** Baseline: every group on for its photoperiod from lights_on, wrapping midnight. */
   function planFixed(cfg, day, lightsOn) {
+    withPower(cfg);
     const res = cfg.schedule.resolution_minutes, n = day.prices.length;
     const mask = shiftMask(day.labels, res, cfg.staff.shifts);
     const t = toMin(lightsOn || cfg.schedule.baseline_lights_on);
@@ -229,7 +249,7 @@
     };
   }
 
-  const api = { solveGroup, shiftMask, blackoutCandidates, planDay, planFixed };
+  const api = { powerKw, solveGroup, shiftMask, blackoutCandidates, planDay, planFixed };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Lightshift = api;
 })(typeof window !== "undefined" ? window : globalThis);

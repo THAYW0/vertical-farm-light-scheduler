@@ -57,11 +57,16 @@ def _cases():
                 {
                     "id": f"g{i}",
                     "photoperiod_hours": rng.choice([12, 14, 16]),
-                    "power_kw": rng.choice([2, 3.6, 4.8]),
                     "priority": i == 0 and rng.random() < 0.5,
+                    **(
+                        {"power_kw": rng.choice([2, 3.6, 4.8])}
+                        if k % 2
+                        else {"ppfd": rng.choice([150, 220, 300]), "area_m2": rng.choice([20, 35, 50])}
+                    ),
                 }
                 for i in range(rng.choice([2, 3, 4]))
             ],
+            "lighting": {"led_efficacy_umol_per_j": rng.choice([2.5, 2.8, 3.1]), "canopy_utilization": 0.85},
         }
         cfg = config_from_dict(raw)
         day = rng.choice(days)

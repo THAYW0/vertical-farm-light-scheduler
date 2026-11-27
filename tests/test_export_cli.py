@@ -62,3 +62,18 @@ def test_config_validation():
         make_cfg(groups=[{"id": "x", "photoperiod_hours": 20, "power_kw": 1}])
     with pytest.raises(ConfigError):
         make_cfg(schedule={"resolution_minutes": 20})
+
+
+def test_power_from_ppfd_and_area():
+    cfg = make_cfg(
+        lighting={"led_efficacy_umol_per_j": 2.5, "canopy_utilization": 0.8},
+        groups=[{"id": "x", "photoperiod_hours": 16, "ppfd": 250, "area_m2": 40}],
+    )
+    g = cfg.groups[0]
+    assert g.power_kw == pytest.approx(250 * 40 / (2.5 * 0.8) / 1000)  # 5.0 kW
+    assert g.dli == pytest.approx(14.4)
+
+
+def test_group_needs_power_or_light_target():
+    with pytest.raises(ConfigError):
+        make_cfg(groups=[{"id": "x", "photoperiod_hours": 16, "ppfd": 250}])
