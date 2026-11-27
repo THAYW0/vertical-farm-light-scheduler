@@ -21,6 +21,7 @@ from lightshift.prices import (  # noqa: E402
     PriceSeries,
     PriceSourceError,
     fetch_energy_charts,
+    fetch_energy_charts_range,
     fetch_entsoe,
     fetch_hvakosterstrommen,
     save_csv,
@@ -65,12 +66,27 @@ def main() -> None:
     if args.start is None or args.end is None:
         ap.error("give --start and --end, or --days-back")
 
+    bulk = None
+    if args.source == "energy-charts":
+        for attempt in range(4):
+            try:
+                bulk = fetch_energy_charts_range(args.zone, args.start, args.end)
+                break
+            except (PriceSourceError, OSError) as exc:
+                if attempt == 3:
+                    raise
+                print(f"  range request failed: {exc}, retrying", file=sys.stderr)
+                time.sleep(15 * (attempt + 1))
+
     values: list[float] = []
     start = None
     day = args.start
     while day <= args.end:
         try:
-            s = fetch_day(args.source, args.zone, day, args.tz).resample(args.resolution)
+            if bulk is not None:
+                s = bulk.slice_local_day(day, args.tz).resample(args.resolution)
+            else:
+                s = fetch_day(args.source, args.zone, day, args.tz).resample(args.resolution)
         except (PriceSourceError, OSError) as exc:
             if optional_from is not None and day >= optional_from:
                 print(f"{day}: not published yet ({exc}), stopping")
@@ -83,7 +99,8 @@ def main() -> None:
         values.extend(s.values)
         print(f"{day}: {len(s.values)} slots, mean {sum(s.values) / len(s.values):.2f} EUR/MWh")
         day += timedelta(days=1)
-        time.sleep(0.2)
+        if bulk is None:
+            time.sleep(0.2)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     save_csv(PriceSeries(start, args.resolution, tuple(values)), args.out)
     print(f"wrote {args.out}: {len(values)} prices")

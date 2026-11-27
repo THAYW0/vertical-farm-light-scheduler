@@ -270,6 +270,16 @@ def parse_energy_charts(payload: dict) -> PriceSeries:
     return PriceSeries(start, int(step // 60), tuple(float(v) for _, v in rows))
 
 
+def fetch_energy_charts_range(zone: str, first: date, last: date, session=None) -> PriceSeries:
+    """One request for a range of days (the API rate-limits per-day loops)."""
+    http = session or requests
+    params = {"bzn": zone, "start": first.isoformat(), "end": (last + timedelta(days=1)).isoformat()}
+    resp = http.get(ENERGY_CHARTS_URL, params=params, timeout=60)
+    if resp.status_code != 200:
+        raise PriceSourceError(f"energy-charts.info HTTP {resp.status_code}")
+    return parse_energy_charts(resp.json())
+
+
 def fetch_energy_charts(zone: str, day: date, tz: str, session=None) -> PriceSeries:
     """Keyless day-ahead prices from Fraunhofer ISE energy-charts.info (CC BY 4.0).
 

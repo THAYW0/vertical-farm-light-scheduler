@@ -98,3 +98,21 @@ def test_csv_roundtrip(tmp_path):
 def test_slice_missing_day_raises(sample_csv):
     with pytest.raises(PriceSourceError):
         load_csv(sample_csv).slice_local_day(date(2030, 1, 1), "Europe/Oslo")
+
+
+def test_energy_charts_parse_and_slice():
+    from lightshift.prices import parse_energy_charts
+
+    start = int(datetime(2026, 1, 16, 23, tzinfo=timezone.utc).timestamp())
+    payload = {"unix_seconds": [start + 900 * i for i in range(96 * 2)], "price": [float(i % 96) for i in range(192)]}
+    s = parse_energy_charts(payload)
+    assert s.resolution_minutes == 15
+    day = s.slice_local_day(date(2026, 1, 17), "Europe/Amsterdam").resample(60)
+    assert len(day.values) == 24 and day.values[0] == pytest.approx(1.5)
+
+
+def test_energy_charts_missing_values_raise():
+    from lightshift.prices import parse_energy_charts
+
+    with pytest.raises(PriceSourceError):
+        parse_energy_charts({"unix_seconds": [0, 900, 1800], "price": [1.0, None, 2.0]})
