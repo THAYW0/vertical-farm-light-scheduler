@@ -388,8 +388,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js"></script>
-<script src="lightshift.js"></script>
+<script src="site-data.js?v=4"></script>
+<script src="lightshift.js?v=4"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -420,6 +420,7 @@ lightshift plan --source entsoe --sync firebase</pre>
 
   // planner state
   const base = JSON.parse(JSON.stringify(D.config));
+  base.lighting = base.lighting || { led_efficacy_umol_per_j: 2.8, canopy_utilization: 0.9 };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function fillForm(cfg) {
     const sh = cfg.staff.shifts[0] || { start: "00:00", end: "00:00" };
