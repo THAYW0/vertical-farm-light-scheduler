@@ -27,6 +27,7 @@ const out = cases.map(c => {
   try {
     const o = L.planDay(c.cfg, c.day), f = L.planFixed(c.cfg, c.day);
     return {ok: true, cost: o.cost, fixed: f.cost, blackout: o.blackout, on: o.groups.map(g => g.on),
+            ppfd: o.groups.map(g => g.ppfd || null),
             fon: f.groups.map(g => g.on)};
   } catch (e) { return {ok: false, err: e.message}; }
 });
@@ -51,6 +52,7 @@ def _cases():
                 "blackout_shift_margin_minutes": rng.choice([0, 60]),
                 "max_light_blocks": rng.choice([2, 3]),
                 "blackout_selection": "exact" if k % 5 == 0 else "max_price",
+                "intensity_mode": "dimming" if k % 4 == 0 else "fixed",
             },
             "staff": {"shifts": [{"start": start, "end": end}], "min_lit_groups": rng.choice([1, 2])},
             "groups": [
@@ -61,7 +63,12 @@ def _cases():
                     **(
                         {"power_kw": rng.choice([2, 3.6, 4.8])}
                         if k % 2
-                        else {"ppfd": rng.choice([150, 220, 300]), "area_m2": rng.choice([20, 35, 50])}
+                        else {
+                            "ppfd": (q := rng.choice([150, 220, 300])),
+                            "area_m2": rng.choice([20, 35, 50]),
+                            "ppfd_min": round(q * rng.choice([0.5, 0.7])),
+                            "ppfd_max": round(q * rng.choice([1.3, 1.6])),
+                        }
                     ),
                 }
                 for i in range(rng.choice([2, 3, 4]))
@@ -80,6 +87,7 @@ def _cases():
                 "blackout": opt.blackout_slots(),
                 "on": [[int(v) for v in g.on] for g in opt.groups],
                 "fon": [[int(v) for v in g.on] for g in plan_fixed(cfg, p, day).groups],
+                "ppfd": [list(g.ppfd) if g.ppfd else None for g in opt.groups],
             }
         except InfeasibleScheduleError:
             expected = {"ok": False}
@@ -100,6 +108,7 @@ def test_js_port_matches_python():
     )
     got = json.loads(proc.stdout)
     assert sum(e["ok"] for _, e in cases) >= 30  # most random cases are feasible
+    assert sum(1 for _, e in cases if e["ok"] and any(e["ppfd"])) >= 4  # dimming cases are exercised
     for (_, exp), js in zip(cases, got):
         assert js["ok"] == exp["ok"], js
         if exp["ok"]:
@@ -107,4 +116,8 @@ def test_js_port_matches_python():
             assert js["on"] == exp["on"]
             assert js["fon"] == exp["fon"]
             assert js["cost"] == pytest.approx(exp["cost"], abs=1e-9)
+            for a, b in zip(js["ppfd"], exp["ppfd"]):
+                assert (a is None) == (b is None)
+                if a is not None:
+                    assert a == pytest.approx(b, abs=1e-9)
             assert js["fixed"] == pytest.approx(exp["fixed"], abs=1e-9)

@@ -127,6 +127,10 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
 .gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
 th.c, td.c { text-align: center; }
+.gtable .dim { display: none; }
+.planner.dimming .gtable .dim { display: table-cell; }
+.dimnote { display: none !important; color: var(--text-3); }
+.explorer:has(.planner.dimming) .dimnote { display: inline-flex !important; }
 @media (max-width: 560px) {
   .gtable td, .gtable th { padding: 5px 3px; font-size: 13px; }
   .gtable th { font-size: 10px; letter-spacing: .02em; }
@@ -253,16 +257,19 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </label>
           <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
           <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"></label>
+          <label>PPFD mode
+            <select id="inMode"><option value="fixed">Fixed PPFD</option><option value="dimming">Follow price (dimming)</option></select>
+          </label>
           <label>Target PPFD, all zones (µmol/m²/s)<input type="number" id="inPpfd" min="10" max="2000" step="10" placeholder="per zone below"></label>
         </div>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">PPFD (µmol/m²/s)</th><th class="r">Area (m²)</th><th class="r">DLI (mol/m²/d)</th><th class="r">Power (kW)</th><th class="c">Priority</th></tr></thead>
+            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">PPFD (µmol/m²/s)</th><th class="r dim">Min PPFD</th><th class="r dim">Max PPFD</th><th class="r">Area (m²)</th><th class="r">DLI (mol/m²/d)</th><th class="r">Power (kW)</th><th class="c">Priority</th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
         <div class="prow">
-          <p class="hint">Target PPFD sets every zone at once; edit a zone's PPFD to override it. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
+          <p class="hint">Target PPFD sets every zone at once (and a 60 to 140% dimming range); edit a zone to override it. In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -283,6 +290,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <span><i class="sw" style="background:var(--lit-priority)"></i>Light on, priority zone</span>
         <span><i class="sw" style="background:var(--blackout);outline:1px solid var(--border)"></i>Room-wide blackout</span>
         <span><i class="sw" style="background:var(--shift);outline:1px solid var(--border)"></i>Staff shift</span>
+        <span class="dimnote">Dimming: darker shade = higher PPFD</span>
       </div>
       <div class="daystats" id="daystats"></div>
     </div>
@@ -388,8 +396,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=6"></script>
-<script src="lightshift.js?v=6"></script>
+<script src="site-data.js?v=7"></script>
+<script src="lightshift.js?v=7"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -431,10 +439,13 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inFixedOn").value = cfg.schedule.baseline_lights_on;
     $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
     $("inPpfd").value = "";
+    $("inMode").value = cfg.schedule.intensity_mode || "fixed";
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
       <td>${esc(g.name)}</td>
       <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
       <td class="r"><input type="number" data-i="${i}" data-k="ppfd" min="10" max="2000" step="10" value="${g.ppfd}" aria-label="${esc(g.name)} PPFD"></td>
+      <td class="r dim"><input type="number" data-i="${i}" data-k="ppfd_min" min="0" max="2000" step="10" value="${g.ppfd_min ?? ""}" aria-label="${esc(g.name)} minimum PPFD"></td>
+      <td class="r dim"><input type="number" data-i="${i}" data-k="ppfd_max" min="0" max="3000" step="10" value="${g.ppfd_max ?? ""}" aria-label="${esc(g.name)} maximum PPFD"></td>
       <td class="r"><input type="number" data-i="${i}" data-k="area_m2" min="1" max="10000" step="1" value="${g.area_m2}" aria-label="${esc(g.name)} area in square metres"></td>
       <td class="r calc" data-dli="${i}"></td>
       <td class="r calc" data-kw="${i}"></td>
@@ -449,6 +460,8 @@ lightshift plan --source entsoe --sync firebase</pre>
     cfg.schedule.max_light_blocks = +$("inBlocks").value;
     cfg.schedule.baseline_lights_on = ($("inFixedOn").value || "06:00").slice(0, 2) + ":00";
     cfg.lighting.led_efficacy_umol_per_j = parseFloat($("inEff").value);
+    cfg.schedule.intensity_mode = $("inMode").value;
+    $("planner").classList.toggle("dimming", cfg.schedule.intensity_mode === "dimming");
 
     document.querySelectorAll("#gRows input").forEach((el) => {
       const g = cfg.groups[+el.dataset.i];
@@ -469,7 +482,14 @@ lightshift plan --source entsoe --sync firebase</pre>
   $("inPpfd").addEventListener("input", () => {
     const v = $("inPpfd").value;
     if (v === "") return;
-    document.querySelectorAll('#gRows input[data-k="ppfd"]').forEach((el) => (el.value = v));
+    const q = parseFloat(v);
+    document.querySelectorAll("#gRows tr").forEach((tr) => {
+      tr.querySelector('[data-k="ppfd"]').value = v;
+      if (q > 0) {
+        tr.querySelector('[data-k="ppfd_min"]').value = Math.round((q * 0.6) / 10) * 10;
+        tr.querySelector('[data-k="ppfd_max"]').value = Math.round((q * 1.4) / 10) * 10;
+      }
+    });
   });
   $("gRows").addEventListener("input", (e) => { if (e.target.dataset.k === "ppfd") $("inPpfd").value = ""; });
   $("resetBtn").addEventListener("click", () => { fillForm(base); render(); });
@@ -537,6 +557,14 @@ lightshift plan --source entsoe --sync firebase</pre>
       const name = narrow ? g.name.replace("Lettuce rack ", "Lettuce ").replace(" rack", "").replace("Propagation", "Propag.").replace("Microgreens", "Micro") : g.name;
       s += `<text class="rowlabel" x="${L - 10}" y="${y + RH / 2 + 4}" text-anchor="end">${name}${g.priority ? " ★" : ""}</text>`;
       const on = plan.groups[r].on, color = mode === "fixed" ? css("--fixed") : css(g.priority ? "--lit-priority" : "--lit");
+      const q = plan.groups[r].ppfd;
+      if (q && mode !== "fixed") {
+        const top = Math.max(...q) || 1;
+        q.forEach((v, i) => {
+          if (v > 0) s += `<rect x="${L + i * cw}" y="${y + 6}" width="${cw + 0.4}" height="${RH - 12}" fill="${color}" fill-opacity="${(0.22 + 0.78 * v / top).toFixed(3)}"/>`;
+        });
+        return;
+      }
       let i = 0;
       while (i < n) {
         if (!on[i]) { i++; continue; }
@@ -566,10 +594,10 @@ lightshift plan --source entsoe --sync firebase</pre>
       const i = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw)));
       const cx = L + (i + 0.5) * cw;
       xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-      const lit = groupsCfg.filter((g, r) => plan.groups[r].on[i]).map(g => g.name);
+      const lit = groupsCfg.map((g, r) => plan.groups[r].on[i] ? g.name + (plan.groups[r].ppfd ? ` ${Math.round(plan.groups[r].ppfd[i])}` : ` ${Math.round(g.ppfd)}`) : null).filter(Boolean);
       const end = i + 1 < n ? labels[i + 1] : "24:00";
       const tags = [plan.blackout.includes(i) ? "blackout" : "", plan.shift[i] ? "staff shift" : ""].filter(Boolean).join(", ");
-      tip.innerHTML = `<b>${labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">${lit.join(", ")}</span>` : ""}`;
+      tip.innerHTML = `<b>${labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">PPFD: ${lit.join(", ")}</span>` : ""}`;
       tip.style.opacity = 1;
       const wrapW = $("chartWrap").clientWidth, px = cx / k;
       tip.style.left = Math.min(Math.max(px + 12, 0), wrapW - tip.offsetWidth - 4) + "px";

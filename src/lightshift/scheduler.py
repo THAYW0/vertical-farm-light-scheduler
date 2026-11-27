@@ -18,7 +18,7 @@ Stage 2, selective peak shedding
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -38,6 +38,7 @@ class GroupPlan:
     delivered_minutes: int
     energy_kwh: float
     cost_eur: float
+    ppfd: tuple[float, ...] | None = None  # per-slot PPFD in dimming mode
 
     def blocks(self) -> list[tuple[int, int]]:
         """Light blocks as half-open slot ranges ``[start, end)``."""
@@ -113,6 +114,50 @@ def _plan_from_solution(group: LightingGroup, sol: GroupSolution, slot_minutes: 
         delivered_minutes=sol.delivered_minutes,
         energy_kwh=lit_h * group.power_kw,
         cost_eur=sum(p for p, v in zip(prices, sol.on) if v) * group.power_kw * slot_h / 1000,
+    )
+
+
+def dim_by_price(group: LightingGroup, on, prices, slot_minutes: int) -> tuple[float, ...]:
+    """Per-slot PPFD inside the lit slots that keeps the daily light integral.
+
+    Every lit slot starts at ``ppfd_min``; the light still needed to reach
+    PPFD x photoperiod is added to the cheapest lit slots first, up to
+    ``ppfd_max``. Power is linear in PPFD, so for a given on/off pattern this
+    greedy fill is the exact optimum of the linear program
+    min sum(price_t * ppfd_t) s.t. sum(ppfd_t) * dt = DLI, min <= ppfd_t <= max.
+    """
+    h = slot_minutes / 60
+    lit = [i for i, v in enumerate(on) if v]
+    need = group.ppfd * group.photoperiod_hours  # umol m-2 s-1 x h
+    lo, hi = group.ppfd_min, group.ppfd_max
+    if lo * h * len(lit) > need + 1e-9:
+        raise InfeasibleScheduleError(f"group {group.id}: ppfd_min {lo:g} already exceeds the daily light target")
+    if hi * h * len(lit) < need - 1e-9:
+        raise InfeasibleScheduleError(f"group {group.id}: ppfd_max {hi:g} cannot reach the daily light target")
+    out = [0.0] * len(on)
+    for i in lit:
+        out[i] = lo
+    remaining = need - lo * h * len(lit)
+    for i in sorted(lit, key=lambda i: (prices[i], i)):
+        if remaining <= 0:
+            break
+        add = min((hi - lo) * h, remaining)
+        out[i] = lo + add / h
+        remaining -= add
+    return tuple(out)
+
+
+def _dimmed_plan(plan: GroupPlan, prices, slot_minutes: int) -> GroupPlan:
+    g = plan.group
+    h = slot_minutes / 60
+    ppfd = dim_by_price(g, plan.on, prices, slot_minutes)
+    kw_per = g.power_kw / g.ppfd
+    energy = [kw_per * q * h for q in ppfd]
+    return replace(
+        plan,
+        ppfd=ppfd,
+        energy_kwh=sum(energy),
+        cost_eur=sum(p * e / 1000 for p, e in zip(prices, energy)),
     )
 
 
@@ -223,6 +268,8 @@ def shed_peaks(cfg: Config, prices, shift_mask, blackout: tuple[int, int]) -> li
                 g, GroupSolution(on, sol.cost_eur, sol.delivered_minutes, sol.blocks, sol.switches), res, prices
             )
         )
+    if s.intensity_mode == "dimming":
+        plans = [_dimmed_plan(p, prices, res) for p in plans]
     return plans
 
 

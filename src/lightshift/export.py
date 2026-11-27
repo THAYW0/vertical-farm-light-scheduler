@@ -78,6 +78,7 @@ def _group_dict(plan: DayPlan, gp: GroupPlan) -> dict[str, Any]:
         "energy_kwh": round(gp.energy_kwh, 3),
         "cost_eur": round(gp.cost_eur, 4),
         "slots": "".join("1" if v else "0" for v in gp.on),
+        "ppfd_profile": [round(q, 1) for q in gp.ppfd] if gp.ppfd is not None else None,
         "intervals": [{"on": _iso(a, tz), "off": _iso(b, tz)} for a, b in _intervals(plan, gp)],
     }
 

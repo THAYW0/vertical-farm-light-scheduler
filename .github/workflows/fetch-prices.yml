@@ -1,0 +1,42 @@
+name: fetch-prices
+
+# Downloads real day-ahead prices (ENTSO-E data via hvakosterstrommen.no) and
+# commits them, so backtests and the project page run on market data.
+on:
+  workflow_dispatch:
+    inputs:
+      zone: { description: "Bidding zone", default: "NO4" }
+      start: { description: "First day (YYYY-MM-DD)", default: "2025-12-01" }
+      end: { description: "Last day, inclusive", default: "2026-02-28" }
+  push:
+    branches: [main]
+    paths: [".github/workflows/fetch-prices.yml", "scripts/fetch_prices.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    env:
+      ZONE: ${{ inputs.zone || 'NO4' }}
+      START: ${{ inputs.start || '2025-12-01' }}
+      END: ${{ inputs.end || '2026-02-28' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Fetch prices
+        run: |
+          zone=$(echo "$ZONE" | tr '[:upper:]' '[:lower:]')
+          python scripts/fetch_prices.py --zone "$ZONE" --start "$START" --end "$END" \
+            --out "data/prices_${zone}_${START}_${END}.csv"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "Add real $ZONE day-ahead prices $START to $END"
+          git push

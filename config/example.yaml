@@ -22,6 +22,7 @@ schedule:
   blackout_selection: max_price   # max_price (stage 1 as described) | exact
   blackout_shift_margin_minutes: 60
   baseline_lights_on: "06:00"     # fixed schedule used for the cost comparison
+  intensity_mode: fixed      # fixed PPFD, or dimming: PPFD follows price within [ppfd_min, ppfd_max]
 
 staff:
   shifts:
@@ -40,6 +41,8 @@ groups:
     name: Propagation
     photoperiod_hours: 18
     ppfd: 200                # umol m-2 s-1 -> DLI 13.0 mol m-2 d-1
+    ppfd_min: 120            # dimming range (intensity_mode: dimming)
+    ppfd_max: 280
     area_m2: 30
     priority: true           # never split or shed
     relay: R1
@@ -47,12 +50,16 @@ groups:
     name: Lettuce
     photoperiod_hours: 16
     ppfd: 250                # DLI 14.4
+    ppfd_min: 150
+    ppfd_max: 350
     area_m2: 100
     relay: R2
   - id: basil
     name: Basil
     photoperiod_hours: 16
     ppfd: 300                # DLI 17.3
+    ppfd_min: 180
+    ppfd_max: 420
     area_m2: 60
     relay: R3
 

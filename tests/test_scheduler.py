@@ -132,3 +132,60 @@ def test_fixed_baseline_wraps_midnight():
     assert sum(a.on) == 16
     assert plan.slot_starts[0] == datetime(2026, 1, 16, 23, tzinfo=timezone.utc)
     assert plan.slot_end(23) - plan.slot_starts[0] == timedelta(hours=24)
+
+
+def _dimming_cfg(**sched):
+    return make_cfg(
+        schedule={"intensity_mode": "dimming", **sched},
+        groups=[
+            {
+                "id": "p",
+                "photoperiod_hours": 16,
+                "ppfd": 200,
+                "ppfd_min": 120,
+                "ppfd_max": 280,
+                "area_m2": 30,
+                "priority": True,
+            },
+            {"id": "a", "photoperiod_hours": 16, "ppfd": 250, "ppfd_min": 150, "ppfd_max": 350, "area_m2": 60},
+        ],
+    )
+
+
+def test_dimming_keeps_dli_and_bounds_and_saves():
+    cfg = _dimming_cfg()
+    plan = plan_day(cfg, day_series(EVENING_PEAK))
+    fixed_intensity = plan_day(
+        make_cfg(
+            groups=[
+                {**g, "ppfd_min": None, "ppfd_max": None}
+                for g in [
+                    {"id": "p", "photoperiod_hours": 16, "ppfd": 200, "area_m2": 30, "priority": True},
+                    {"id": "a", "photoperiod_hours": 16, "ppfd": 250, "area_m2": 60},
+                ]
+            ]
+        ),
+        day_series(EVENING_PEAK),
+    )
+    for gp in plan.groups:
+        g = gp.group
+        lit = [q for q, v in zip(gp.ppfd, gp.on) if v]
+        assert all(g.ppfd_min - 1e-9 <= q <= g.ppfd_max + 1e-9 for q in lit)
+        assert all(q == 0 for q, v in zip(gp.ppfd, gp.on) if not v)
+        assert sum(lit) * 1.0 == pytest.approx(g.ppfd * g.photoperiod_hours)  # same DLI
+        # brighter in cheaper hours
+        lit_idx = [i for i, v in enumerate(gp.on) if v]
+        cheap = min(lit_idx, key=lambda i: plan.prices[i])
+        dear = max(lit_idx, key=lambda i: plan.prices[i])
+        assert gp.ppfd[cheap] >= gp.ppfd[dear]
+    assert plan.cost_eur < fixed_intensity.cost_eur
+
+
+def test_dimming_with_a_degenerate_range_is_constant():
+    cfg = make_cfg(
+        schedule={"intensity_mode": "dimming"},
+        groups=[{"id": "a", "photoperiod_hours": 16, "ppfd": 250, "ppfd_min": 250, "ppfd_max": 250, "area_m2": 10}],
+        staff={"min_lit_groups": 1},
+    )
+    plan = plan_day(cfg, day_series(EVENING_PEAK))  # degenerate range is fine: constant PPFD
+    assert set(q for q in plan.groups[0].ppfd if q) == {250}

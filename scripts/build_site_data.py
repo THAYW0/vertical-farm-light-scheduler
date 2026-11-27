@@ -57,6 +57,7 @@ def config_to_js(cfg) -> dict:
             "switch_buffer_minutes": s.switch_buffer_minutes,
             "photoperiod_tolerance_minutes": s.photoperiod_tolerance_minutes,
             "blackout_selection": s.blackout_selection,
+            "intensity_mode": s.intensity_mode,
             "blackout_shift_margin_minutes": s.blackout_shift_margin_minutes,
             "baseline_lights_on": f"{s.baseline_lights_on:%H:%M}",
         },
@@ -76,6 +77,8 @@ def config_to_js(cfg) -> dict:
                 "power_kw": g.power_kw,
                 "ppfd": g.ppfd,
                 "area_m2": g.area_m2,
+                "ppfd_min": g.ppfd_min,
+                "ppfd_max": g.ppfd_max,
                 "priority": g.priority,
             }
             for g in cfg.groups

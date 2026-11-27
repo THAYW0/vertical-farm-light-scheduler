@@ -161,11 +161,41 @@
       if (!best) throw new Error(`Cannot keep ${need} zone(s) lit for staff in every shift hour without breaking the other rules.`);
       forcedOn[best.g.id] = best.fon; sols[best.g.id] = best.cand;
     }
-    return cfg.groups.map((g) => {
+    const plans = cfg.groups.map((g) => {
       const sol = sols[g.id];
       const on = Array.from({ length: n }, (_, i) => sol.on[(i - r + n) % n]);
       return groupResult(g, on, sol.delivered, prices, res);
     });
+    if (s.intensity_mode === "dimming") return plans.map((p, k) => dimmed(cfg.groups[k], p, prices, res));
+    return plans;
+  }
+
+  /** Keep the daily light integral; push PPFD up in the cheapest lit slots (exact LP optimum). */
+  function dimByPrice(g, on, prices, slotMin) {
+    const h = slotMin / 60, lit = [];
+    on.forEach((v, i) => { if (v) lit.push(i); });
+    const need = g.ppfd * g.photoperiod_hours, lo = g.ppfd_min, hi = g.ppfd_max;
+    if (lo * h * lit.length > need + 1e-9) throw new Error(`${g.name}: minimum PPFD ${lo} already exceeds the daily light target.`);
+    if (hi * h * lit.length < need - 1e-9) throw new Error(`${g.name}: maximum PPFD ${hi} cannot reach the daily light target.`);
+    const out = new Array(on.length).fill(0);
+    lit.forEach((i) => (out[i] = lo));
+    let remaining = need - lo * h * lit.length;
+    const order = lit.slice().sort((a, b) => prices[a] - prices[b] || a - b);
+    for (const i of order) {
+      if (remaining <= 0) break;
+      const add = Math.min((hi - lo) * h, remaining);
+      out[i] = lo + add / h;
+      remaining -= add;
+    }
+    return out;
+  }
+
+  function dimmed(g, plan, prices, slotMin) {
+    const h = slotMin / 60, ppfd = dimByPrice(g, plan.on, prices, slotMin), kwPer = g.power_kw / g.ppfd;
+    const energy = ppfd.map((q) => kwPer * q * h);
+    let e = 0, c = 0;
+    energy.forEach((x, i) => { e += x; c += (prices[i] * x) / 1000; });
+    return Object.assign({}, plan, { ppfd, energy: e, cost: c });
   }
 
   /** P = PPFD x area / (efficacy x utilization), same formula as the Python config. */
@@ -190,6 +220,12 @@
     withPower(cfg);
     const s = cfg.schedule;
     if (!cfg.groups.length) throw new Error("Add at least one lighting group.");
+    if (s.intensity_mode === "dimming") {
+      for (const g of cfg.groups) {
+        if (!(g.ppfd > 0) || g.ppfd_min == null || g.ppfd_max == null) throw new Error(`${g.name}: dimming needs a target, minimum and maximum PPFD.`);
+        if (!(0 <= g.ppfd_min && g.ppfd_min <= g.ppfd && g.ppfd <= g.ppfd_max)) throw new Error(`${g.name}: PPFD range must satisfy min ≤ target ≤ max.`);
+      }
+    }
     for (const g of cfg.groups) {
       if (!(g.photoperiod_hours > 0)) throw new Error(`${g.name}: photoperiod must be above 0 h.`);
       if (g.photoperiod_hours + s.room_dark_hours > 24) throw new Error(`${g.name}: ${g.photoperiod_hours} h photoperiod plus ${s.room_dark_hours} h room-wide dark period exceeds 24 h.`);

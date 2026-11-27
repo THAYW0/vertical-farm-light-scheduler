@@ -46,6 +46,8 @@ class LightingGroup:
     relay: str | None = None
     ppfd: float | None = None  # target canopy PPFD, umol m-2 s-1
     area_m2: float | None = None  # lit canopy area
+    ppfd_min: float | None = None  # dimming range, used when intensity_mode is "dimming"
+    ppfd_max: float | None = None
 
     @property
     def photoperiod_minutes(self) -> int:
@@ -79,6 +81,7 @@ class ScheduleSettings:
     switch_buffer_minutes: int = 0
     photoperiod_tolerance_minutes: int = 0
     blackout_selection: str = "max_price"  # "max_price" (as described) or "exact"
+    intensity_mode: str = "fixed"  # "fixed" PPFD, or "dimming": PPFD follows price within [ppfd_min, ppfd_max]
     blackout_shift_margin_minutes: int = 0
     baseline_lights_on: time = time(6, 0)
 
@@ -133,8 +136,16 @@ class Config:
             raise ConfigError("schedule.photoperiod_tolerance_minutes must be >= 0")
         if s.blackout_selection not in ("max_price", "exact"):
             raise ConfigError("schedule.blackout_selection must be 'max_price' or 'exact'")
+        if s.intensity_mode not in ("fixed", "dimming"):
+            raise ConfigError("schedule.intensity_mode must be 'fixed' or 'dimming'")
         if not self.groups:
             raise ConfigError("at least one lighting group is required")
+        if s.intensity_mode == "dimming":
+            for g in self.groups:
+                if None in (g.ppfd, g.ppfd_min, g.ppfd_max):
+                    raise ConfigError(f"group {g.id}: dimming needs ppfd, ppfd_min and ppfd_max")
+                if not 0 <= g.ppfd_min <= g.ppfd <= g.ppfd_max:
+                    raise ConfigError(f"group {g.id}: need 0 <= ppfd_min <= ppfd <= ppfd_max")
         ids = [g.id for g in self.groups]
         if len(set(ids)) != len(ids):
             raise ConfigError("lighting group ids must be unique")
@@ -177,6 +188,8 @@ def _group(g: dict[str, Any], lighting: Lighting) -> LightingGroup:
         relay=g.get("relay"),
         ppfd=ppfd,
         area_m2=area,
+        ppfd_min=float(g["ppfd_min"]) if g.get("ppfd_min") is not None else None,
+        ppfd_max=float(g["ppfd_max"]) if g.get("ppfd_max") is not None else None,
     )
 
 

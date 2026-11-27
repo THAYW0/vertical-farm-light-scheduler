@@ -65,6 +65,13 @@ def plot_schedule(plan: DayPlan, path: str | Path, baseline: DayPlan | None = No
     for row, gp in enumerate(groups):
         y = len(groups) - 1 - row
         color = LIT_PRIORITY if gp.group.priority else LIT
+        if gp.ppfd is not None:  # dimming: opacity follows PPFD
+            top = max(gp.ppfd) or 1.0
+            for i, q in enumerate(gp.ppfd):
+                if q > 0:
+                    alpha = 0.25 + 0.75 * q / top
+                    ax_g.barh(y, hours, left=i * hours, height=0.62, color=color, alpha=alpha, linewidth=0)
+            continue
         for start, end in gp.blocks():
             ax_g.barh(
                 y, (end - start) * hours, left=start * hours, height=0.62, color=color, edgecolor="white", linewidth=2
