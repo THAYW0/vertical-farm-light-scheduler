@@ -44,6 +44,39 @@ def _plan(plan):
     }
 
 
+def config_to_js(cfg) -> dict:
+    """Config in the shape docs/lightshift.js expects."""
+    s = cfg.schedule
+    return {
+        "schedule": {
+            "resolution_minutes": s.resolution_minutes,
+            "room_dark_hours": s.room_dark_hours,
+            "min_light_block_minutes": s.min_light_block_minutes,
+            "min_dark_gap_minutes": s.min_dark_gap_minutes,
+            "max_light_blocks": s.max_light_blocks,
+            "switch_buffer_minutes": s.switch_buffer_minutes,
+            "photoperiod_tolerance_minutes": s.photoperiod_tolerance_minutes,
+            "blackout_selection": s.blackout_selection,
+            "blackout_shift_margin_minutes": s.blackout_shift_margin_minutes,
+            "baseline_lights_on": f"{s.baseline_lights_on:%H:%M}",
+        },
+        "staff": {
+            "shifts": [{"start": f"{x.start:%H:%M}", "end": f"{x.end:%H:%M}"} for x in cfg.staff.shifts],
+            "min_lit_groups": cfg.staff.min_lit_groups,
+        },
+        "groups": [
+            {
+                "id": g.id,
+                "name": g.name,
+                "photoperiod_hours": g.photoperiod_hours,
+                "power_kw": g.power_kw,
+                "priority": g.priority,
+            }
+            for g in cfg.groups
+        ],
+    }
+
+
 def main(out: Path = ROOT / "docs" / "site-data.js") -> None:
     cfg = load_config(ROOT / "config" / "example.yaml")
     prices = load_csv(ROOT / "data" / "sample_prices_no4.csv")
@@ -77,6 +110,7 @@ def main(out: Path = ROOT / "docs" / "site-data.js") -> None:
 
     s: ScheduleSettings = cfg.schedule
     data = {
+        "config": config_to_js(cfg),
         "site": cfg.site_name,
         "zone": cfg.bidding_zone,
         "timezone": cfg.timezone,

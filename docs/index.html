@@ -113,6 +113,27 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg button { font: 500 13px Inter, sans-serif; padding: 7px 12px; border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.planner { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 18px; }
+.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 16px; margin-bottom: 14px; }
+@media (max-width: 760px) { .pgrid { grid-template-columns: 1fr 1fr; } }
+.pgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.planner input, .planner select { font: 500 14px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 7px; padding: 7px 9px; width: 100%; min-width: 0; }
+.planner input:focus, .planner select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.gtable td, .gtable th { padding: 6px 8px; }
+.gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
+.gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
+th.c, td.c { text-align: center; }
+@media (max-width: 560px) {
+  .gtable td, .gtable th { padding: 5px 3px; font-size: 13px; }
+  .gtable th { font-size: 10px; letter-spacing: .02em; }
+  .gtable input[type=number] { max-width: 58px; padding: 6px 5px; font-size: 13px; }
+}
+.prow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.hint { font-size: 12.5px; color: var(--text-3); margin: 0; flex: 1 1 280px; }
+.btn.small { padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.err { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--text);
+  background: color-mix(in srgb, #ec4647 14%, var(--surface)); border: 1px solid color-mix(in srgb, #ec4647 40%, var(--border)); }
 .chart-wrap { position: relative; width: 100%; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart text { font-family: Inter, sans-serif; fill: var(--text-3); font-size: 11px; }
@@ -173,7 +194,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       lightshift
     </a>
     <div class="nav-links">
-      <a href="#explorer">Explorer</a>
+      <a href="#explorer">Planner</a>
       <a href="#method">Method</a>
       <a href="#results">Results</a>
       <a href="#about">About</a>
@@ -191,7 +212,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
     <h1>Grow lights that check the electricity price first.</h1>
     <p class="lede">lightshift moves vertical farm lighting into the cheaper hours of the day-ahead market. Every crop still gets its full photoperiod, every rack shares one protected night, and staff always have light to work. No AI: a deterministic optimizer whose every decision traces back to a price and a rule.</p>
     <div class="cta">
-      <a class="btn primary" href="#explorer">Explore a day</a>
+      <a class="btn primary" href="#explorer">Plan your room</a>
       <a class="btn" href="https://github.com/THAYW0/vertical-farm-light-scheduler">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
         View source
@@ -212,14 +233,39 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 
 <section id="explorer">
   <div class="wrap">
-    <h2>Day explorer</h2>
-    <p class="sub">Pick a day and compare the price-aware plan with a fixed schedule that switches every rack on at 06:00. Hover the chart for hourly detail.</p>
+    <h2>Plan your own room</h2>
+    <p class="sub">Enter your working hours and each crop's target photoperiod. The schedule is recomputed in your browser with the same algorithm as the Python package, on the selected day's sample prices. Hover the chart for hourly detail.</p>
     <div class="card explorer">
+      <form class="planner" id="planner" autocomplete="off" onsubmit="return false">
+        <div class="pgrid">
+          <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"></label>
+          <label>Shift end<input type="time" id="inShiftEnd" step="3600" value="15:00"></label>
+          <label>Zones lit during shift<input type="number" id="inMinLit" min="0" max="10" step="1" value="2"></label>
+          <label>Room-wide dark period
+            <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+          </label>
+          <label>Dark periods per day
+            <select id="inBlocks"><option value="3" selected>Split allowed (max 3 blocks)</option><option value="1">Single continuous night</option></select>
+          </label>
+          <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
+        </div>
+        <div class="tablewrap">
+          <table class="gtable">
+            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">kW</th><th class="c">Priority</th></tr></thead>
+            <tbody id="gRows"></tbody>
+          </table>
+        </div>
+        <div class="prow">
+          <p class="hint">Set shift start equal to shift end for no shift. Priority zones are never split. Photoperiod plus dark period must fit in 24 h.</p>
+          <button type="button" class="btn small" id="resetBtn">Reset to example</button>
+        </div>
+        <div class="err" id="err" role="alert" hidden></div>
+      </form>
       <div class="controls">
         <div class="days" id="days" role="group" aria-label="Day"></div>
         <div class="seg" role="group" aria-label="Schedule">
           <button id="mOpt" aria-pressed="true">Price-aware</button>
-          <button id="mFix" aria-pressed="false">Fixed 06:00</button>
+          <button id="mFix" aria-pressed="false">Fixed schedule</button>
         </div>
       </div>
       <div class="chart-wrap" id="chartWrap">
@@ -337,6 +383,7 @@ lightshift plan --source entsoe --sync firebase</pre>
 </footer>
 
 <script src="site-data.js"></script>
+<script src="lightshift.js"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -365,6 +412,42 @@ lightshift plan --source entsoe --sync firebase</pre>
   // baselines table
   $("baseRows").innerHTML = D.baselines.map(b => `<tr><td>Lights on ${b.lights_on}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)}</td><td class="r good"><b>−${b.pct}%</b></td></tr>`).join("");
 
+  // planner state
+  const base = JSON.parse(JSON.stringify(D.config));
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function fillForm(cfg) {
+    const sh = cfg.staff.shifts[0] || { start: "00:00", end: "00:00" };
+    $("inShiftStart").value = sh.start; $("inShiftEnd").value = sh.end;
+    $("inMinLit").value = cfg.staff.min_lit_groups; $("inMinLit").max = cfg.groups.length;
+    $("inDark").value = String(cfg.schedule.room_dark_hours);
+    $("inBlocks").value = String(cfg.schedule.max_light_blocks > 1 ? 3 : 1);
+    $("inFixedOn").value = cfg.schedule.baseline_lights_on;
+    $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
+      <td>${esc(g.name)}</td>
+      <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
+      <td class="r"><input type="number" data-i="${i}" data-k="power_kw" min="0" max="100" step="0.1" value="${g.power_kw}" aria-label="${esc(g.name)} power in kW"></td>
+      <td class="c"><input type="checkbox" data-i="${i}" data-k="priority" ${g.priority ? "checked" : ""} aria-label="${esc(g.name)} priority"></td></tr>`).join("");
+  }
+  function readForm() {
+    const cfg = JSON.parse(JSON.stringify(base));
+    const a = ($("inShiftStart").value || "00:00").slice(0, 5), b = ($("inShiftEnd").value || "00:00").slice(0, 5);
+    cfg.staff.shifts = a === b ? [] : [{ start: a.slice(0, 2) + ":00", end: b.slice(0, 2) + ":00" }];
+    cfg.staff.min_lit_groups = Math.max(0, parseInt($("inMinLit").value, 10) || 0);
+    cfg.schedule.room_dark_hours = +$("inDark").value;
+    cfg.schedule.max_light_blocks = +$("inBlocks").value;
+    cfg.schedule.baseline_lights_on = ($("inFixedOn").value || "06:00").slice(0, 2) + ":00";
+    document.querySelectorAll("#gRows input").forEach((el) => {
+      const g = cfg.groups[+el.dataset.i];
+      if (el.dataset.k === "priority") g.priority = el.checked;
+      else g[el.dataset.k] = parseFloat(el.value);
+    });
+    return cfg;
+  }
+  fillForm(base);
+  $("planner").addEventListener("input", () => { clearTimeout(window.__ft); window.__ft = setTimeout(render, 150); });
+  $("planner").addEventListener("change", render);
+  $("resetBtn").addEventListener("click", () => { fillForm(base); render(); });
+
   // explorer state
   let dayIdx = D.days.findIndex(d => d.date === "2026-01-17"); if (dayIdx < 0) dayIdx = 0;
   let mode = "optimized";
@@ -383,10 +466,25 @@ lightshift plan --source entsoe --sync firebase</pre>
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   function render() {
-    const day = D.days[dayIdx], plan = day[mode], n = day.prices.length;
+    const day = D.days[dayIdx], n = day.prices.length, labels = day.optimized.labels;
+    const cfg = readForm();
+    let opt, fix;
+    try {
+      const input = { prices: day.prices, labels };
+      opt = Lightshift.planDay(cfg, input);
+      fix = Lightshift.planFixed(cfg, input);
+      $("err").hidden = true;
+    } catch (e) {
+      $("err").textContent = e.message + " Adjust the inputs to get a schedule.";
+      $("err").hidden = false;
+      $("chart").innerHTML = ""; $("daystats").innerHTML = "";
+      return;
+    }
+    const plan = mode === "fixed" ? fix : opt;
+    const groupsCfg = cfg.groups;
     const W = Math.max(300, $("chartWrap").clientWidth);
     const narrow = W < 560;
-    const L = narrow ? 82 : 150, R = 8, T = 14, PH = narrow ? 120 : 150, gap = 22, RH = narrow ? 26 : 30, G = D.groups.length;
+    const L = narrow ? 82 : 150, R = 8, T = 14, PH = narrow ? 120 : 150, gap = 22, RH = narrow ? 26 : 30, G = cfg.groups.length;
     const H = T + PH + gap + G * RH + 26;
     const cw = (W - L - R) / n;
     const maxP = Math.max(...day.prices, 1) * 1.1, minP = Math.min(0, ...day.prices);
@@ -394,7 +492,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     const gy0 = T + PH + gap;
     let s = "";
     // shading
-    day.shift.forEach((v, i) => { if (v) s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--shift")}"/>`; });
+    plan.shift.forEach((v, i) => { if (v) s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--shift")}"/>`; });
     plan.blackout.forEach(i => { s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--blackout")}"/>`; });
     // price grid
     const step = maxP > 150 ? 50 : 25;
@@ -408,7 +506,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     day.prices.forEach((p, i) => { d += `H${L + (i + 1) * cw}`; if (i < n - 1) d += `V${py(day.prices[i + 1])}`; });
     s += `<path d="${d}" fill="none" stroke="${css("--price")}" stroke-width="2" stroke-linejoin="round"/>`;
     // gantt
-    D.groups.forEach((g, r) => {
+    groupsCfg.forEach((g, r) => {
       const y = gy0 + r * RH;
       const name = narrow ? g.name.replace("Lettuce rack ", "Lettuce ").replace(" rack", "").replace("Propagation", "Propag.").replace("Microgreens", "Micro") : g.name;
       s += `<text class="rowlabel" x="${L - 10}" y="${y + RH / 2 + 4}" text-anchor="end">${name}${g.priority ? " ★" : ""}</text>`;
@@ -424,7 +522,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     // x axis
     const every = narrow ? 6 : 2;
     for (let i = 0; i <= n; i += every) {
-      const lab = i < n ? plan.labels[i] : "24:00";
+      const lab = i < n ? labels[i] : "24:00";
       s += `<text x="${L + i * cw}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
     }
     s += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - 26}" stroke="${css("--text-3")}" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
@@ -442,10 +540,10 @@ lightshift plan --source entsoe --sync firebase</pre>
       const i = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw)));
       const cx = L + (i + 0.5) * cw;
       xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-      const lit = D.groups.filter((g, r) => plan.groups[r].on[i]).map(g => g.name);
-      const end = i + 1 < n ? plan.labels[i + 1] : "24:00";
-      const tags = [plan.blackout.includes(i) ? "blackout" : "", day.shift[i] ? "staff shift" : ""].filter(Boolean).join(", ");
-      tip.innerHTML = `<b>${plan.labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">${lit.join(", ")}</span>` : ""}`;
+      const lit = groupsCfg.filter((g, r) => plan.groups[r].on[i]).map(g => g.name);
+      const end = i + 1 < n ? labels[i + 1] : "24:00";
+      const tags = [plan.blackout.includes(i) ? "blackout" : "", plan.shift[i] ? "staff shift" : ""].filter(Boolean).join(", ");
+      tip.innerHTML = `<b>${labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">${lit.join(", ")}</span>` : ""}`;
       tip.style.opacity = 1;
       const wrapW = $("chartWrap").clientWidth, px = cx / k;
       tip.style.left = Math.min(Math.max(px + 12, 0), wrapW - tip.offsetWidth - 4) + "px";
@@ -457,15 +555,16 @@ lightshift plan --source entsoe --sync firebase</pre>
     hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
 
     // day stats
-    const opt = day.optimized, fix = day.fixed, pct = 100 * (fix.cost - opt.cost) / fix.cost;
+    const pct = fix.cost > 0 ? 100 * (fix.cost - opt.cost) / fix.cost : 0;
     const bo = opt.blackout, n2 = n;
-    const boStart = opt.labels[bo.find(i => !bo.includes((i - 1 + n2) % n2))];
+    const boStart = labels[bo.find(i => !bo.includes((i - 1 + n2) % n2))];
     const boEndIdx = (bo.find(i => !bo.includes((i + 1) % n2)) + 1) % n2;
-    const boEnd = boEndIdx === 0 ? "24:00" : opt.labels[boEndIdx];
+    const boEnd = boEndIdx === 0 ? "24:00" : labels[boEndIdx];
+    const sign = pct >= 0 ? "−" : "+";
     $("daystats").innerHTML = `
       <div class="ds"><div class="v">${eur(opt.cost)}</div><div class="k">price-aware cost</div></div>
-      <div class="ds"><div class="v">${eur(fix.cost)}</div><div class="k">fixed 06:00 cost</div></div>
-      <div class="ds"><div class="v good">−${pct.toFixed(1)}%</div><div class="k">difference this day</div></div>
+      <div class="ds"><div class="v">${eur(fix.cost)}</div><div class="k">fixed ${cfg.schedule.baseline_lights_on} cost</div></div>
+      <div class="ds"><div class="v ${pct >= 0 ? "good" : ""}">${sign}${Math.abs(pct).toFixed(1)}%</div><div class="k">difference this day</div></div>
       <div class="ds"><div class="v">${boStart}–${boEnd}</div><div class="k">room-wide blackout</div></div>`;
   }
   render();
