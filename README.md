@@ -6,6 +6,8 @@
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
+**Project page with an interactive day explorer: https://thayw0.github.io/vertical-farm-light-scheduler/**
+
 Day-ahead electricity prices are published around noon for the next day, and the rules a lighting schedule must follow can be written down exactly. So this scheduler uses no machine learning: it is a small, deterministic optimizer whose every decision can be traced back to a price and a constraint.
 
 ![Example schedule](docs/img/schedule_2026-01-17.png)
@@ -157,6 +159,7 @@ src/lightshift/
   cli.py         lightshift plan / lightshift backtest
 config/          example configuration
 data/            synthetic sample prices and the script that generates them
+docs/            project page (index.html), charts, example output
 tests/           pytest suite, including DP vs brute force
 ```
 

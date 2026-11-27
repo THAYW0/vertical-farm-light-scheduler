@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lightshift · price-aware grow lights</title>
+<meta name="description" content="Open-source, deterministic scheduler that moves vertical farm grow lights to cheaper day-ahead hours while delivering each crop's full photoperiod.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --surface-2: #f3f3f1;
+  --border: #e4e4e0;
+  --text: #191919;
+  --text-2: #5c5c5c;
+  --text-3: #8a8a8a;
+  --accent: #1f6fd1;
+  --lit: #257de0;
+  --lit-priority: #6a4ce2;
+  --fixed: #a6a6a6;
+  --price: #191919;
+  --blackout: rgba(40, 40, 40, 0.10);
+  --shift: rgba(242, 166, 0, 0.13);
+  --good: #0a7d1e;
+  --code-bg: #f3f3f1;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121212;
+    --surface: #191919;
+    --surface-2: #222222;
+    --border: #2e2e2e;
+    --text: #efefef;
+    --text-2: #a8a8a8;
+    --text-3: #7a7a7a;
+    --accent: #5aa2f0;
+    --lit: #338ced;
+    --lit-priority: #9887ef;
+    --fixed: #6f6f6f;
+    --price: #efefef;
+    --blackout: rgba(255, 255, 255, 0.07);
+    --shift: rgba(210, 142, 5, 0.16);
+    --good: #3ccb55;
+    --code-bg: #222222;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212; --surface: #191919; --surface-2: #222222; --border: #2e2e2e;
+  --text: #efefef; --text-2: #a8a8a8; --text-3: #7a7a7a; --accent: #5aa2f0;
+  --lit: #338ced; --lit-priority: #9887ef; --fixed: #6f6f6f; --price: #efefef;
+  --blackout: rgba(255,255,255,.07); --shift: rgba(210,142,5,.16); --good: #3ccb55;
+  --code-bg: #222222; --shadow: none;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.86em; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+.brand { font-weight: 700; letter-spacing: -0.01em; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.brand svg { color: var(--lit); }
+.nav-links { display: flex; gap: 20px; font-size: 14px; align-items: center; }
+.nav-links a { color: var(--text-2); }
+.nav-links a.gh { color: var(--text); font-weight: 500; }
+@media (max-width: 640px) { .nav-links a:not(.gh) { display: none; } }
+
+header.hero { padding: 72px 0 40px; }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
+h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 18px; max-width: 16ch; }
+.lede { font-size: clamp(17px, 2vw, 19px); color: var(--text-2); max-width: 60ch; margin: 0 0 28px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-weight: 500; font-size: 15px;
+  border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+.btn:hover { text-decoration: none; border-color: var(--text-3); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 28px; }
+.tag { font-size: 13px; color: var(--text-2); background: var(--surface-2); border-radius: 999px; padding: 3px 11px; }
+
+section { padding: 56px 0; border-top: 1px solid var(--border); }
+h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 10px; }
+.sub { color: var(--text-2); margin: 0 0 28px; max-width: 68ch; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 760px) { .stats { grid-template-columns: 1fr; } }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+.stat .num { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.stat .lbl { color: var(--text-2); font-size: 14px; margin-top: 6px; }
+.note { font-size: 13px; color: var(--text-3); margin-top: 14px; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.explorer { padding: 20px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; max-width: 100%; scrollbar-width: thin; }
+.day { flex: 0 0 auto; font: 500 13px Inter, sans-serif; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
+.day[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 13px Inter, sans-serif; padding: 7px 12px; border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.chart-wrap { position: relative; width: 100%; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { font-family: Inter, sans-serif; fill: var(--text-3); font-size: 11px; }
+svg.chart .rowlabel { fill: var(--text-2); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--text-2); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 18px rgba(0,0,0,.12); min-width: 150px; opacity: 0; transition: opacity .1s; }
+.tip b { font-weight: 600; }
+.daystats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+@media (max-width: 760px) { .daystats { grid-template-columns: repeat(2, 1fr); } }
+.ds { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.ds .v { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.ds .k { font-size: 12px; color: var(--text-2); }
+.good { color: var(--good); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.step { padding: 22px; }
+.step .n { font: 600 12px "JetBrains Mono", monospace; color: var(--text-3); letter-spacing: .05em; }
+.step h3 { margin: 6px 0 8px; font-size: 19px; letter-spacing: -0.01em; }
+.step p { margin: 0; color: var(--text-2); font-size: 15px; }
+ul.checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; }
+@media (max-width: 760px) { ul.checks { grid-template-columns: 1fr; } }
+ul.checks li { padding-left: 26px; position: relative; color: var(--text-2); font-size: 15px; }
+ul.checks li::before { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 14px; border-radius: 4px; background: var(--lit); opacity: .85;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+ul.checks b { color: var(--text); font-weight: 600; }
+.formula { margin-top: 24px; padding: 18px 20px; background: var(--code-bg); border-radius: 10px; font-family: "JetBrains Mono", monospace; font-size: 13.5px; line-height: 1.8; overflow-x: auto; color: var(--text); }
+.formula .c { color: var(--text-3); }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); font-weight: 600; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.tablewrap { overflow-x: auto; }
+.callout { margin-top: 20px; border-left: 3px solid var(--fixed); padding: 4px 0 4px 16px; color: var(--text-2); font-size: 15px; }
+
+pre.code { background: var(--code-bg); border-radius: 10px; padding: 16px 18px; overflow-x: auto; margin: 0; line-height: 1.6; }
+pre.code .c { color: var(--text-3); }
+
+.about { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; }
+@media (max-width: 760px) { .about { grid-template-columns: 1fr; } }
+.about p { color: var(--text-2); margin: 0 0 14px; }
+.next li { color: var(--text-2); margin-bottom: 8px; }
+footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--text-3); font-size: 14px; }
+footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.theme-toggle { background: none; border: 1px solid var(--border); color: var(--text-2); border-radius: 7px; width: 32px; height: 32px; cursor: pointer; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="lightshift home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+      lightshift
+    </a>
+    <div class="nav-links">
+      <a href="#explorer">Explorer</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#about">About</a>
+      <button class="theme-toggle" id="themeBtn" aria-label="Toggle dark mode" title="Toggle theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="gh" href="https://github.com/THAYW0/vertical-farm-light-scheduler">GitHub →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Open-source · Vertical farming · Energy</p>
+    <h1>Grow lights that check the electricity price first.</h1>
+    <p class="lede">lightshift moves vertical farm lighting into the cheaper hours of the day-ahead market. Every crop still gets its full photoperiod, every rack shares one protected night, and staff always have light to work. No AI: a deterministic optimizer whose every decision traces back to a price and a rule.</p>
+    <div class="cta">
+      <a class="btn primary" href="#explorer">Explore a day</a>
+      <a class="btn" href="https://github.com/THAYW0/vertical-farm-light-scheduler">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        View source
+      </a>
+    </div>
+    <div class="tags">
+      <span class="tag">Python 3.10+</span><span class="tag">ENTSO-E / Nord Pool zones</span><span class="tag">15-min MTU ready</span><span class="tag">Firebase sync</span><span class="tag">MIT</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="stats" id="stats"></div>
+    <p class="note">Simulated on 14 days of <b>synthetic</b> winter prices shaped like a Nordic day-ahead curve. Not measured in a farm. Run the backtest on real ENTSO-E history before drawing conclusions.</p>
+  </div>
+</section>
+
+<section id="explorer">
+  <div class="wrap">
+    <h2>Day explorer</h2>
+    <p class="sub">Pick a day and compare the price-aware plan with a fixed schedule that switches every rack on at 06:00. Hover the chart for hourly detail.</p>
+    <div class="card explorer">
+      <div class="controls">
+        <div class="days" id="days" role="group" aria-label="Day"></div>
+        <div class="seg" role="group" aria-label="Schedule">
+          <button id="mOpt" aria-pressed="true">Price-aware</button>
+          <button id="mFix" aria-pressed="false">Fixed 06:00</button>
+        </div>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <svg class="chart" id="chart" role="img" aria-label="Day-ahead price and lighting schedule"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--lit)"></i>Light on</span>
+        <span><i class="sw" style="background:var(--lit-priority)"></i>Light on, priority zone</span>
+        <span><i class="sw" style="background:var(--blackout);outline:1px solid var(--border)"></i>Room-wide blackout</span>
+        <span><i class="sw" style="background:var(--shift);outline:1px solid var(--border)"></i>Staff shift</span>
+      </div>
+      <div class="daystats" id="daystats"></div>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">Day-ahead prices are published around noon for the next day, and the rules a schedule must follow can be written down exactly. So the scheduler is two deterministic stages.</p>
+    <div class="grid2">
+      <div class="card step">
+        <div class="n">STAGE 1</div>
+        <h3>Synchronized blackout</h3>
+        <p>Find the most expensive continuous window outside working hours and switch every zone off together. One shared night means no rack is lit while its neighbour should be dark, so there is no light bleed across open racks, and every crop gets a protected, continuous dark period.</p>
+      </div>
+      <div class="card step">
+        <div class="n">STAGE 2</div>
+        <h3>Selective peak shedding</h3>
+        <p>Place each zone's remaining light hours in the cheapest slots its rules allow. Non-priority zones are shed during the remaining spikes, priority zones stay in one unbroken block, and enough zones stay lit for staff during shifts.</p>
+      </div>
+    </div>
+    <ul class="checks">
+      <li><b>Full photoperiod</b> per crop, with the fewest slots that achieve it, even at negative prices</li>
+      <li><b>Light blocks ≥ 1 h</b>, so stomata and photosynthesis have time to ramp up again after darkness</li>
+      <li><b>Dark gaps ≥ 1 h</b> and a cap on the number of blocks per day</li>
+      <li><b>Priority zones</b> such as propagation are never split</li>
+      <li><b>Staff illumination</b>: at least N zones lit during every shift hour</li>
+      <li><b>Switching buffers</b> inside the cheaper side of each hour boundary, with the lost minutes counted</li>
+      <li><b>15, 30 or 60 min</b> slots, and DST days of 23 or 25 hours</li>
+      <li><b>Fails loudly</b> when the rules cannot all be met, instead of silently degrading</li>
+    </ul>
+    <div class="formula">
+      <span class="c"># per zone g, after the blackout is fixed</span><br>
+      minimize&nbsp;&nbsp;Σ<sub>t</sub> price<sub>t</sub> · P<sub>g</sub> · Δt · x<sub>g,t</sub><br>
+      subject to&nbsp;light(x<sub>g</sub>) − buffer · switches(x<sub>g</sub>) ≥ photoperiod<sub>g</sub><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;every on-run ≥ min block, every inner off-run ≥ min gap, #blocks ≤ max<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x<sub>g,t</sub> = 0 in the blackout, x<sub>g,t</sub> = 1 where staff light is required<br>
+      <span class="c"># solved exactly by dynamic programming; checked against brute force in the test suite</span>
+    </div>
+    <p class="note">Every zone is dark during the blackout, so the periodic day can be cut open there and solved as a linear problem with no loss of exactness. An optional <code>exact</code> mode tries every feasible blackout window and keeps the cheapest overall plan.</p>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <h2>What the simulation says</h2>
+    <p class="sub">Same 14 synthetic days and the same five-zone room (17.6 kW), against three fixed baselines.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Fixed baseline</th><th class="r">Fixed cost</th><th class="r">Price-aware cost</th><th class="r">Difference</th></tr></thead>
+        <tbody id="baseRows"></tbody>
+      </table>
+    </div>
+    <p class="callout">The baseline matters more than the optimizer. Much of the saving against a daytime schedule comes from moving the night into the evening peak; against a schedule that is already dark in the evening the gain is single digits, and it shrinks further on flat, windy days.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Run it</h2>
+    <p class="sub">Works offline with the bundled sample prices, or live with an ENTSO-E token.</p>
+<pre class="code"><span class="c"># install</span>
+git clone https://github.com/THAYW0/vertical-farm-light-scheduler.git
+cd vertical-farm-light-scheduler && pip install -e ".[plot]"
+
+<span class="c"># one day from the sample prices, with a chart</span>
+lightshift plan --date 2026-01-17 --chart schedule.png
+
+<span class="c"># compare with a fixed schedule over the whole sample</span>
+lightshift backtest --chart backtest.png
+
+<span class="c"># tomorrow, live NO4 prices, pushed to the controllers</span>
+export ENTSOE_API_TOKEN=...
+lightshift plan --source entsoe --sync firebase</pre>
+  </div>
+</section>
+
+<section id="about">
+  <div class="wrap about">
+    <div>
+      <h2>About</h2>
+      <p>I'm Yasar Ates. I first thought about price-aware lighting during my internship at GROWY, where my project focused on how temperature and VPD are distributed across the growing levels, so this idea stayed on my list. I built lightshift independently afterwards.</p>
+      <p>The two-stage structure, a synchronized blackout followed by selective peak shedding, follows the approach GFN R&amp;D AS described publicly for their facility in Northern Norway. I wanted to see how far exact, explainable optimization could take it, and how much of the saving depends on the baseline.</p>
+      <p>Feedback from growers and engineers is very welcome: <a href="https://github.com/THAYW0/vertical-farm-light-scheduler/issues">open an issue</a>.</p>
+    </div>
+    <div>
+      <h2>Next steps</h2>
+      <ul class="next">
+        <li><b>Light and climate together.</b> Switching lights shifts heat load, and with it temperature and VPD across the racks. Coupling the schedule with climate control is where I want to take this next.</li>
+        <li><b>Grid tariffs.</b> Capacity charges, not only the spot price.</li>
+        <li><b>Dimming.</b> Shift part of the daily light integral instead of whole hours.</li>
+        <li><b>Real history.</b> Backtests on ENTSO-E data per bidding zone.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>lightshift · MIT License · Yasar Ates</span>
+    <a href="https://github.com/THAYW0/vertical-farm-light-scheduler">github.com/THAYW0/vertical-farm-light-scheduler</a>
+  </div>
+</footer>
+
+<script src="site-data.js"></script>
+<script>
+(function () {
+  const D = window.SITE_DATA;
+  const $ = (id) => document.getElementById(id);
+  const eur = (v) => "€" + v.toFixed(2);
+  const fmtDay = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  // theme toggle
+  $("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("ls-theme", root.dataset.theme); } catch (e) {}
+    render();
+  });
+  try { const t = localStorage.getItem("ls-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+  // headline stats
+  const b0 = D.baselines[0], lo = Math.min(...D.baselines.slice(1).map(b => b.pct)), hi = Math.max(...D.baselines.slice(1).map(b => b.pct));
+  $("stats").innerHTML = `
+    <div class="stat"><div class="num good">−${b0.pct}%</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule (simulated)</div></div>
+    <div class="stat"><div class="num">−${lo}–${hi}%</div><div class="lbl">vs. fixed schedules that are already dark in the evening peak</div></div>
+    <div class="stat"><div class="num">100%</div><div class="lbl">of each crop's target photoperiod delivered on every day, within a 10 min buffer tolerance</div></div>`;
+
+  // baselines table
+  $("baseRows").innerHTML = D.baselines.map(b => `<tr><td>Lights on ${b.lights_on}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)}</td><td class="r good"><b>−${b.pct}%</b></td></tr>`).join("");
+
+  // explorer state
+  let dayIdx = D.days.findIndex(d => d.date === "2026-01-17"); if (dayIdx < 0) dayIdx = 0;
+  let mode = "optimized";
+  $("days").innerHTML = D.days.map((d, i) => `<button class="day" data-i="${i}" aria-pressed="${i === dayIdx}">${fmtDay(d.date)}</button>`).join("");
+  $("days").addEventListener("click", (e) => {
+    const b = e.target.closest(".day"); if (!b) return;
+    dayIdx = +b.dataset.i;
+    document.querySelectorAll(".day").forEach(x => x.setAttribute("aria-pressed", x === b));
+    render();
+  });
+  const setMode = (m) => { mode = m; $("mOpt").setAttribute("aria-pressed", m === "optimized"); $("mFix").setAttribute("aria-pressed", m === "fixed"); render(); };
+  $("mOpt").onclick = () => setMode("optimized");
+  $("mFix").onclick = () => setMode("fixed");
+  requestAnimationFrame(() => { const a = document.querySelector('.day[aria-pressed="true"]'); if (a) a.scrollIntoView({ inline: "center", block: "nearest" }); });
+
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  function render() {
+    const day = D.days[dayIdx], plan = day[mode], n = day.prices.length;
+    const W = Math.max(300, $("chartWrap").clientWidth);
+    const narrow = W < 560;
+    const L = narrow ? 82 : 150, R = 8, T = 14, PH = narrow ? 120 : 150, gap = 22, RH = narrow ? 26 : 30, G = D.groups.length;
+    const H = T + PH + gap + G * RH + 26;
+    const cw = (W - L - R) / n;
+    const maxP = Math.max(...day.prices, 1) * 1.1, minP = Math.min(0, ...day.prices);
+    const py = (v) => T + PH - (v - minP) / (maxP - minP) * PH;
+    const gy0 = T + PH + gap;
+    let s = "";
+    // shading
+    day.shift.forEach((v, i) => { if (v) s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--shift")}"/>`; });
+    plan.blackout.forEach(i => { s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--blackout")}"/>`; });
+    // price grid
+    const step = maxP > 150 ? 50 : 25;
+    for (let v = 0; v <= maxP; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${py(v)}" y2="${py(v)}" stroke="${css("--border")}" stroke-width="1"/>`;
+      s += `<text x="${L - 8}" y="${py(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    s += `<text x="${L - 8}" y="${T - 2}" text-anchor="end">€/MWh</text>`;
+    // price step line
+    let d = `M${L},${py(day.prices[0])}`;
+    day.prices.forEach((p, i) => { d += `H${L + (i + 1) * cw}`; if (i < n - 1) d += `V${py(day.prices[i + 1])}`; });
+    s += `<path d="${d}" fill="none" stroke="${css("--price")}" stroke-width="2" stroke-linejoin="round"/>`;
+    // gantt
+    D.groups.forEach((g, r) => {
+      const y = gy0 + r * RH;
+      const name = narrow ? g.name.replace("Lettuce rack ", "Lettuce ").replace(" rack", "").replace("Propagation", "Propag.").replace("Microgreens", "Micro") : g.name;
+      s += `<text class="rowlabel" x="${L - 10}" y="${y + RH / 2 + 4}" text-anchor="end">${name}${g.priority ? " ★" : ""}</text>`;
+      const on = plan.groups[r].on, color = mode === "fixed" ? css("--fixed") : css(g.priority ? "--lit-priority" : "--lit");
+      let i = 0;
+      while (i < n) {
+        if (!on[i]) { i++; continue; }
+        let j = i; while (j < n && on[j]) j++;
+        s += `<rect x="${L + i * cw + 1}" y="${y + 6}" width="${(j - i) * cw - 2}" height="${RH - 12}" rx="4" fill="${color}"/>`;
+        i = j;
+      }
+    });
+    // x axis
+    const every = narrow ? 6 : 2;
+    for (let i = 0; i <= n; i += every) {
+      const lab = i < n ? plan.labels[i] : "24:00";
+      s += `<text x="${L + i * cw}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+    }
+    s += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - 26}" stroke="${css("--text-3")}" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>`;
+    s += `<rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - 26}" fill="transparent"/>`;
+    const svg = $("chart");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = s;
+
+    // hover
+    const tip = $("tip"), xh = svg.querySelector("#xh"), hit = svg.querySelector("#hit");
+    const move = (ev) => {
+      const pt = ev.touches ? ev.touches[0] : ev;
+      const box = svg.getBoundingClientRect(), k = W / box.width;
+      const x = (pt.clientX - box.left) * k;
+      const i = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw)));
+      const cx = L + (i + 0.5) * cw;
+      xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
+      const lit = D.groups.filter((g, r) => plan.groups[r].on[i]).map(g => g.name);
+      const end = i + 1 < n ? plan.labels[i + 1] : "24:00";
+      const tags = [plan.blackout.includes(i) ? "blackout" : "", day.shift[i] ? "staff shift" : ""].filter(Boolean).join(", ");
+      tip.innerHTML = `<b>${plan.labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">${lit.join(", ")}</span>` : ""}`;
+      tip.style.opacity = 1;
+      const wrapW = $("chartWrap").clientWidth, px = cx / k;
+      tip.style.left = Math.min(Math.max(px + 12, 0), wrapW - tip.offsetWidth - 4) + "px";
+      tip.style.top = "8px";
+      if (px + 12 + tip.offsetWidth > wrapW) tip.style.left = Math.max(px - tip.offsetWidth - 12, 0) + "px";
+    };
+    const leave = () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); };
+    hit.addEventListener("mousemove", move); hit.addEventListener("mouseleave", leave);
+    hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
+
+    // day stats
+    const opt = day.optimized, fix = day.fixed, pct = 100 * (fix.cost - opt.cost) / fix.cost;
+    const bo = opt.blackout, n2 = n;
+    const boStart = opt.labels[bo.find(i => !bo.includes((i - 1 + n2) % n2))];
+    const boEndIdx = (bo.find(i => !bo.includes((i + 1) % n2)) + 1) % n2;
+    const boEnd = boEndIdx === 0 ? "24:00" : opt.labels[boEndIdx];
+    $("daystats").innerHTML = `
+      <div class="ds"><div class="v">${eur(opt.cost)}</div><div class="k">price-aware cost</div></div>
+      <div class="ds"><div class="v">${eur(fix.cost)}</div><div class="k">fixed 06:00 cost</div></div>
+      <div class="ds"><div class="v good">−${pct.toFixed(1)}%</div><div class="k">difference this day</div></div>
+      <div class="ds"><div class="v">${boStart}–${boEnd}</div><div class="k">room-wide blackout</div></div>`;
+  }
+  render();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+})();
+</script>
+</body>
+</html>
