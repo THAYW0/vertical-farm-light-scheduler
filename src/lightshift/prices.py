@@ -387,6 +387,18 @@ def fetch_epias_range(
         "endDate": datetime.combine(last, datetime.min.time(), tz).isoformat(),
     }
     resp = http.post(EPIAS_MCP_URL, json=body, headers={"TGT": tgt, "Accept": "application/json"}, timeout=60)
+    if resp.status_code == 400 and last > first:
+        # tomorrow's prices are not published yet: EPİAŞ rejects the range, ask up to the day before
+        body["endDate"] = datetime.combine(last - timedelta(days=1), datetime.min.time(), tz).isoformat()
+        resp = http.post(EPIAS_MCP_URL, json=body, headers={"TGT": tgt, "Accept": "application/json"}, timeout=60)
     if resp.status_code != 200:
-        raise PriceSourceError(f"EPİAŞ HTTP {resp.status_code}: {resp.text[:200]}")
+        raise PriceSourceError(f"EPİAŞ HTTP {resp.status_code}: {_epias_error(resp)}")
     return parse_epias_mcp(resp.json())
+
+
+def _epias_error(resp) -> str:
+    try:
+        data = resp.json()
+    except ValueError:
+        return resp.text[:300]
+    return str(data.get("errors") or data.get("message") or data.get("error") or "")[:300]
