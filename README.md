@@ -33,7 +33,7 @@ The scheduler builds a 24 hour plan (23 or 25 hours on DST change days) for ever
 
 Because every zone is dark during the blackout, the periodic day can be cut open at the blackout and solved as a linear problem with no loss of exactness. That is why the blackout is decided first.
 
-`blackout_selection: max_price` follows the description above. `blackout_selection: exact` instead tries every feasible blackout window, runs stage 2 for each and keeps the cheapest overall plan. It is never worse than `max_price`; on the real NO4 winter data below it is 0.02% cheaper, so the simple rule is nearly optimal.
+`blackout_selection: max_price` follows the description above. `blackout_selection: exact` instead tries every feasible blackout window, runs stage 2 for each and keeps the cheapest overall plan. It is never worse than `max_price`; on the real NO4 winter data below it is 0.06% cheaper, so the simple rule is nearly optimal.
 
 ### Correctness checks
 
@@ -41,7 +41,7 @@ The test suite compares the DP against brute force enumeration of every on/off p
 
 ## Results on real prices
 
-> **Simulated lighting cost on real market prices, not measured in a farm.** 90 days of NO4 (Northern Norway) day-ahead prices, 1 December 2025 to 28 February 2026, downloaded by the `fetch-prices` workflow from hvakosterstrommen.no (ENTSO-E data). The example room has three zones (19.4 kW at target PPFD). Grid tariffs, capacity charges and HVAC effects are not included.
+> **Simulated lighting cost on real market prices, not measured in a farm.** 90 days of NO4 (Northern Norway) day-ahead prices, 1 December 2025 to 28 February 2026, downloaded by the `fetch-prices` workflow from hvakosterstrommen.no (ENTSO-E data). The example room grows one crop (lettuce) in three zones of 60 m² at 250 µmol/m²/s, 16 h of continuous light per day (17.9 kW). Grid tariffs, capacity charges and HVAC effects are not included.
 
 ![Backtest](docs/img/backtest_sample.png)
 
@@ -49,17 +49,17 @@ Every plan delivers the same photoperiod and DLI per zone. Percentages are relat
 
 | Fixed baseline, lights on | Fixed cost | Price-aware, fixed PPFD | Price-aware + dimming |
 |---|---:|---:|---:|
-| 06:00 (on through the evening peak) | EUR 1924.73 | EUR 1556.36 (**19.1%** lower) | EUR 1410.92 (**26.7%** lower) |
-| 00:00 | EUR 1682.10 | EUR 1556.36 (**7.5%**) | EUR 1410.92 (**16.1%**) |
-| 22:00 | EUR 1617.56 | EUR 1556.36 (**3.8%**) | EUR 1410.92 (**12.8%**) |
-| 19:00, the cheapest fixed start in hindsight | EUR 1585.99 | EUR 1556.36 (**1.9%**) | EUR 1410.92 (**11.0%**) |
+| 06:00 (on through the evening peak) | EUR 1747.75 | EUR 1450.66 (**17.0%** lower) | EUR 1306.29 (**25.3%** lower) |
+| 00:00 | EUR 1514.58 | EUR 1450.66 (**4.2%**) | EUR 1306.29 (**13.8%**) |
+| 22:00 | EUR 1458.83 | EUR 1450.66 (**0.6%**) | EUR 1306.29 (**10.5%**) |
+| 19:00, the cheapest fixed start in hindsight | EUR 1429.86 | EUR 1450.66 (1.5% *higher*) | EUR 1306.29 (**8.6%**) |
 
 What this says, honestly:
 
-* **The baseline matters more than the optimizer.** Against a daytime schedule most of the on/off saving comes from moving the night onto the evening peak. Against the best fixed schedule in hindsight, on/off shifting alone saves 1.9%.
-* **Dimming is where the robust gain is.** Moving PPFD within the lit hours uses the price spread inside the day, and saves 11% even against the best fixed schedule, at the same DLI. This assumes power scales linearly with PPFD at constant efficacy; LED efficacy usually rises slightly at lower drive current, which would favour dimming further.
-* **Splitting the light period earns part of it.** With one continuous night per zone (`max_light_blocks: 1`) the fixed-PPFD plan costs EUR 1600.22, 0.9% *more* than the best fixed schedule in hindsight, and the dimming plan EUR 1441.39 (9.1% less). The price-aware plan cannot know the best start hour in advance, the fixed one here is chosen with hindsight.
-* Savings are largest on volatile days (up to 80% on 25 December 2025) and small on flat ones.
+* **The baseline matters more than the optimizer.** Against a daytime schedule most of the on/off saving comes from moving the night onto the evening peak. Against the best fixed schedule in hindsight, on/off shifting alone does not save money with continuous light: it costs 1.5% more. Without the staff requirement the two cost the same (0.06% apart); the gap is the price of keeping two zones lit while people work, which the hindsight schedule ignores.
+* **Dimming is where the robust gain is.** Moving PPFD within the lit hours uses the price spread inside the day, and saves 8.6% even against the best fixed schedule, at the same photoperiod and DLI. This assumes power scales linearly with PPFD at constant efficacy; LED efficacy usually rises slightly at lower drive current, which would favour dimming further.
+* **Splitting the light period would add a little.** Allowing up to three light blocks per zone (`max_light_blocks: 3`) lowers the fixed-PPFD plan to EUR 1406.06 and the dimming plan to EUR 1273.30 (27.1% below the 06:00 schedule). The example keeps continuous light, which is the more common practice for lettuce.
+* Savings are largest on volatile days (up to 81% on 25 December 2025) and small on flat ones; on the example day below the on/off plan is only 1.7% cheaper than the 06:00 schedule.
 
 ## Quick start
 
@@ -78,10 +78,10 @@ lightshift backtest --chart backtest.png
 ```text
 Schedule for 2026-01-15 (Europe/Oslo, 60 min slots)
   Room blackout: 16:00 to 22:00
-  Propagation P ################......##  17.93 h  EUR   1.88
-  Lettuce       #######..#######......##  15.87 h  EUR   6.23
-  Basil         ##########..####......##  15.87 h  EUR   4.70
-  Cost: EUR 12.81 (fixed schedule EUR 14.52, 11.8% lower)
+  Lettuce A   ###############........#  15.93 h  EUR   4.36
+  Lettuce B   ###############........#  15.93 h  EUR   4.36
+  Lettuce C   ##############........##  15.93 h  EUR   4.28
+  Cost: EUR 12.99 (fixed schedule EUR 13.22, 1.7% lower)
 ```
 
 ### Live prices
@@ -119,7 +119,7 @@ schedule:
   room_dark_hours: 6
   min_light_block_minutes: 60
   min_dark_gap_minutes: 60
-  max_light_blocks: 3
+  max_light_blocks: 1            # 1 = continuous light per zone; up to 3 allows splitting
   switch_buffer_minutes: 2
   photoperiod_tolerance_minutes: 10
   blackout_selection: max_price        # or exact
@@ -135,8 +135,8 @@ lighting:                        # power = PPFD x area / (efficacy x utilization
   canopy_utilization: 0.9
 
 groups:
-  - { id: propagation, name: Propagation, photoperiod_hours: 18, ppfd: 200, area_m2: 30, priority: true, relay: R1 }
-  - { id: lettuce, name: Lettuce, photoperiod_hours: 16, ppfd: 250, area_m2: 100, relay: R2 }
+  - { id: zone_a, name: Lettuce A, photoperiod_hours: 16, ppfd: 250, area_m2: 60, relay: R1 }
+  - { id: zone_b, name: Lettuce B, photoperiod_hours: 16, dli: 14.4, area_m2: 60, relay: R2 }   # dli instead of ppfd
 ```
 
 Infeasible combinations (for example a shift covering the whole day, or a photoperiod that cannot fit next to the dark period once buffers are counted) fail loudly with an explanation instead of returning a silently degraded plan.
@@ -151,10 +151,10 @@ Infeasible combinations (for example a shift covering the whole day, or a photop
   "date": "2026-01-15",
   "blackout": { "start": "2026-01-15T16:00+01:00", "end": "2026-01-15T22:00+01:00", "wraps_midnight": false },
   "events": [
-    { "at": "2026-01-15T06:58+01:00", "group": "lettuce", "relay": "R2", "state": "off" },
-    { "at": "2026-01-15T09:02+01:00", "group": "lettuce", "relay": "R2", "state": "on" }
+    { "at": "2026-01-15T13:58+01:00", "group": "zone_c", "relay": "R3", "state": "off" },
+    { "at": "2026-01-15T14:58+01:00", "group": "zone_a", "relay": "R1", "state": "off" }
   ],
-  "totals": { "cost_eur": 12.8119, "baseline_cost_eur": 14.519, "savings_pct": 11.76 }
+  "totals": { "cost_eur": 12.9926, "baseline_cost_eur": 13.2218, "savings_pct": 1.73 }
 }
 ```
 

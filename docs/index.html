@@ -103,6 +103,7 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 760px) { .stats { grid-template-columns: 1fr; } }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+.stat .num.neutral { color: var(--text); }
 .stat .num { color: var(--accent); font-size: 36px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .stat .lbl { color: var(--text-2); font-size: 14px; margin-top: 6px; }
 .note { font-size: 13px; color: var(--text-3); margin-top: 14px; }
@@ -147,6 +148,10 @@ th.c, td.c { text-align: center; }
 .err { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--text);
   background: color-mix(in srgb, #ec4647 14%, var(--surface)); border: 1px solid color-mix(in srgb, #ec4647 40%, var(--border)); }
 .chart-wrap { position: relative; width: 100%; }
+.marketbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.marketbar .zonepick { font-size: 15px; color: var(--text); font-weight: 600; }
+.marketbar .zonepick select { font-size: 15px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); padding: 7px 10px; }
+.marketbar .src { margin: 0; }
 .zonepick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); font-weight: 500; }
 .zonepick select { font: 500 13px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
 .controls .days { flex: 1 1 300px; min-width: 0; }
@@ -252,6 +257,12 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
     <h2>Plan your own room</h2>
     <p class="sub">Enter your working hours and each crop's target photoperiod. The schedule is recomputed in your browser with the same algorithm as the Python package, on real day-ahead prices for the selected market and day: the last two weeks plus tomorrow once it is published (around 13:00 CET). Prices refresh daily. Hover the chart for hourly detail.</p>
     <div class="card explorer">
+      <div class="marketbar">
+        <label class="zonepick">Electricity prices from
+          <select id="inZone" aria-label="Electricity market"></select>
+        </label>
+        <span class="src">Real day-ahead prices, last two weeks plus tomorrow</span>
+      </div>
       <form class="planner" id="planner" autocomplete="off" onsubmit="return false">
         <div class="pgrid">
           <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"></label>
@@ -260,8 +271,8 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           <label>Room-wide dark period
             <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
           </label>
-          <label>Dark periods per day
-            <select id="inBlocks"><option value="3" selected>Split allowed (max 3 blocks)</option><option value="1">Single continuous night</option></select>
+          <label>Light period per zone
+            <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select>
           </label>
           <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
           <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"></label>
@@ -278,15 +289,12 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </table>
         </div>
         <div class="prow">
-          <p class="hint">Target PPFD or target DLI sets every zone at once (and a 60 to 140% dimming range); edit a zone to override it. PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Priority zones are never split.</p>
+          <p class="hint">Target PPFD or target DLI sets every zone at once (and a 60 to 140% dimming range); edit a zone to override it. PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
       </form>
       <div class="controls">
-        <label class="zonepick">Market
-          <select id="inZone" aria-label="Electricity market"></select>
-        </label>
         <div class="days" id="days" role="group" aria-label="Day"></div>
         <div class="seg" role="group" aria-label="Schedule">
           <button id="mOpt" aria-pressed="true">Price-aware</button>
@@ -410,8 +418,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=10"></script>
-<script src="lightshift.js?v=10"></script>
+<script src="site-data.js?v=11"></script>
+<script src="lightshift.js?v=11"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -433,14 +441,18 @@ lightshift plan --source entsoe --sync firebase</pre>
 
   // headline stats (90-day backtest on real prices)
   const BT = D.backtest, rows = BT.rows, r06 = rows[0], best = rows[rows.length - 1];
+  const sg = (p) => p >= 0 ? `−${p}%` : `+${-p}%`;  // cost change: minus is cheaper
+  const cls = (p) => p > 0 ? "good" : "";
+  const kw = D.config.groups.reduce((a, g) => a + g.ppfd * g.area_m2 / (D.config.lighting.led_efficacy_umol_per_j * D.config.lighting.canopy_utilization) / 1000, 0).toFixed(1);
+  const room = `example room: one crop (lettuce) in ${D.config.groups.length} zones, continuous light, ${kw} kW`;
   $("stats").innerHTML = `
-    <div class="stat"><div class="num good">−${r06.dimming_pct}%</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule, with price-following PPFD</div></div>
-    <div class="stat"><div class="num">−${best.dimming_pct}%</div><div class="lbl">vs. the cheapest fixed schedule in hindsight (lights on ${best.lights_on.slice(0, 5)}), same DLI</div></div>
-    <div class="stat"><div class="num">−${best.pct}%</div><div class="lbl">vs. that schedule with on/off shifting only, PPFD fixed</div></div>`;
-  $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> day-ahead prices (${esc(BT.label)}), example three-zone room. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
-  $("btSub").textContent = `${BT.label}, ${BT.days} days, three-zone example room (19.4 kW at target PPFD). Every plan delivers the same photoperiod and DLI per zone.`;
-  $("baseRows").innerHTML = rows.map(b => `<tr><td>${esc(b.lights_on)}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)} <span class="good">−${b.pct}%</span></td><td class="r">${eur(b.dimming)} <b class="good">−${b.dimming_pct}%</b></td></tr>`).join("");
-  $("btCallout").textContent = `The baseline matters. Against a daytime schedule, most of the on/off saving comes from moving the night onto the evening peak; against the best fixed schedule in hindsight, on/off shifting alone saves only ${best.pct}%. Price-following PPFD is what keeps a meaningful gain (${best.dimming_pct}%), because it uses the price spread inside the lit hours, not only around them. It assumes power scales linearly with PPFD at constant efficacy.`;
+    <div class="stat"><div class="num ${cls(r06.dimming_pct)}">${sg(r06.dimming_pct)}</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule, with price-following PPFD</div></div>
+    <div class="stat"><div class="num ${cls(best.dimming_pct)}">${sg(best.dimming_pct)}</div><div class="lbl">vs. the cheapest fixed schedule in hindsight (lights on ${best.lights_on.slice(0, 5)}), same DLI</div></div>
+    <div class="stat"><div class="num ${best.pct > 0 ? "" : "neutral"}">${sg(best.pct)}</div><div class="lbl">vs. that schedule with on/off shifting only, PPFD fixed${best.pct < 0 ? " (slightly more expensive)" : ""}</div></div>`;
+  $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> day-ahead prices (${esc(BT.label)}), ${room}. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
+  $("btSub").textContent = `${BT.label}, ${BT.days} days, ${room}. Every plan delivers the same photoperiod and DLI per zone.`;
+  $("baseRows").innerHTML = rows.map(b => `<tr><td>${esc(b.lights_on)}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)} <span class="${cls(b.pct)}">${sg(b.pct)}</span></td><td class="r">${eur(b.dimming)} <b class="${cls(b.dimming_pct)}">${sg(b.dimming_pct)}</b></td></tr>`).join("");
+  $("btCallout").textContent = `The baseline matters. Against a daytime schedule, most of the on/off saving comes from moving the night onto the evening peak; against the best fixed schedule in hindsight, on/off shifting alone ${best.pct >= 0 ? `saves only ${best.pct}%` : `costs ${-best.pct}% more, because that start hour is picked with hindsight while the optimizer must also keep zones lit for staff`}. Price-following PPFD is what keeps a meaningful gain (${best.dimming_pct}%), because it uses the price spread inside the lit hours, not only around them. It assumes power scales linearly with PPFD at constant efficacy.`;
 
   // planner state
   const base = JSON.parse(JSON.stringify(D.config));

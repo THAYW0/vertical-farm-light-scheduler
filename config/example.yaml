@@ -16,7 +16,7 @@ schedule:
   room_dark_hours: 6         # protected, continuous, room-wide dark period
   min_light_block_minutes: 60
   min_dark_gap_minutes: 60   # shortest off period between two light blocks
-  max_light_blocks: 3        # per non-priority group per day
+  max_light_blocks: 1        # 1 = continuous light: one unbroken light period per zone per day
   switch_buffer_minutes: 2   # relays switch inside the cheaper side of a boundary
   photoperiod_tolerance_minutes: 10  # allowed shortfall caused by buffers (2 min per switch)
   blackout_selection: max_price   # max_price (stage 1 as described) | exact
@@ -37,30 +37,29 @@ lighting:
   led_efficacy_umol_per_j: 2.8   # fixture PPE, umol/J
   canopy_utilization: 0.9        # share of emitted photons reaching the canopy
 
-groups:
-  - id: propagation
-    name: Propagation
-    photoperiod_hours: 18
-    ppfd: 200                # umol m-2 s-1 -> DLI 13.0 mol m-2 d-1
-    ppfd_min: 120            # dimming range (intensity_mode: dimming)
-    ppfd_max: 280
-    area_m2: 30
-    priority: true           # never split or shed
-    relay: R1
-  - id: lettuce
-    name: Lettuce
+groups:                      # one crop (lettuce) in three independently switched zones
+  - id: zone_a
+    name: Lettuce A
     photoperiod_hours: 16
-    ppfd: 250                # DLI 14.4
+    ppfd: 250                # umol m-2 s-1 -> DLI 14.4 mol m-2 d-1
+    ppfd_min: 150            # dimming range (intensity_mode: dimming)
+    ppfd_max: 350
+    area_m2: 60
+    relay: R1
+  - id: zone_b
+    name: Lettuce B
+    photoperiod_hours: 16
+    ppfd: 250
     ppfd_min: 150
     ppfd_max: 350
-    area_m2: 100
+    area_m2: 60
     relay: R2
-  - id: basil
-    name: Basil
+  - id: zone_c
+    name: Lettuce C
     photoperiod_hours: 16
-    ppfd: 300                # DLI 17.3
-    ppfd_min: 180
-    ppfd_max: 420
+    ppfd: 250
+    ppfd_min: 150
+    ppfd_max: 350
     area_m2: 60
     relay: R3
 

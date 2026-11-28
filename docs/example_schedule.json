@@ -1,7 +1,7 @@
 {
   "schema": "lightshift.schedule/v1",
   "generator": "lightshift 0.1.0",
-  "generated_at": "2026-11-27T23:11:21+00:00",
+  "generated_at": "2026-11-28T08:01:12+00:00",
   "site": "Example vertical farm (Northern Norway)",
   "bidding_zone": "NO4",
   "date": "2026-01-15",
@@ -68,84 +68,76 @@
   },
   "groups": [
     {
-      "id": "propagation",
-      "name": "Propagation",
+      "id": "zone_a",
+      "name": "Lettuce A",
       "relay": "R1",
-      "priority": true,
-      "ppfd_umol_m2_s": 200.0,
-      "area_m2": 30.0,
-      "power_kw": 2.381,
-      "dli_target_mol_m2_d": 12.96,
-      "photoperiod_target_min": 1080,
-      "photoperiod_delivered_min": 1076,
-      "energy_kwh": 42.857,
-      "cost_eur": 1.8826,
-      "slots": "111111111111111100000011",
+      "priority": false,
+      "ppfd_umol_m2_s": 250.0,
+      "area_m2": 60.0,
+      "power_kw": 5.952,
+      "dli_target_mol_m2_d": 14.4,
+      "photoperiod_target_min": 960,
+      "photoperiod_delivered_min": 956,
+      "energy_kwh": 95.238,
+      "cost_eur": 4.3586,
+      "slots": "111111111111111000000001",
       "ppfd_profile": null,
       "intervals": [
         {
           "on": "2026-01-15T00:00+01:00",
-          "off": "2026-01-15T15:58+01:00"
+          "off": "2026-01-15T14:58+01:00"
         },
         {
-          "on": "2026-01-15T22:02+01:00",
+          "on": "2026-01-15T23:02+01:00",
           "off": "2026-01-16T00:00+01:00"
         }
       ]
     },
     {
-      "id": "lettuce",
-      "name": "Lettuce",
+      "id": "zone_b",
+      "name": "Lettuce B",
       "relay": "R2",
       "priority": false,
       "ppfd_umol_m2_s": 250.0,
-      "area_m2": 100.0,
-      "power_kw": 9.921,
+      "area_m2": 60.0,
+      "power_kw": 5.952,
       "dli_target_mol_m2_d": 14.4,
       "photoperiod_target_min": 960,
-      "photoperiod_delivered_min": 952,
-      "energy_kwh": 158.73,
-      "cost_eur": 6.2304,
-      "slots": "111111100111111100000011",
+      "photoperiod_delivered_min": 956,
+      "energy_kwh": 95.238,
+      "cost_eur": 4.3586,
+      "slots": "111111111111111000000001",
       "ppfd_profile": null,
       "intervals": [
         {
           "on": "2026-01-15T00:00+01:00",
-          "off": "2026-01-15T06:58+01:00"
+          "off": "2026-01-15T14:58+01:00"
         },
         {
-          "on": "2026-01-15T09:02+01:00",
-          "off": "2026-01-15T15:58+01:00"
-        },
-        {
-          "on": "2026-01-15T22:02+01:00",
+          "on": "2026-01-15T23:02+01:00",
           "off": "2026-01-16T00:00+01:00"
         }
       ]
     },
     {
-      "id": "basil",
-      "name": "Basil",
+      "id": "zone_c",
+      "name": "Lettuce C",
       "relay": "R3",
       "priority": false,
-      "ppfd_umol_m2_s": 300.0,
+      "ppfd_umol_m2_s": 250.0,
       "area_m2": 60.0,
-      "power_kw": 7.143,
-      "dli_target_mol_m2_d": 17.28,
+      "power_kw": 5.952,
+      "dli_target_mol_m2_d": 14.4,
       "photoperiod_target_min": 960,
-      "photoperiod_delivered_min": 952,
-      "energy_kwh": 114.286,
-      "cost_eur": 4.6989,
-      "slots": "111111111100111100000011",
+      "photoperiod_delivered_min": 956,
+      "energy_kwh": 95.238,
+      "cost_eur": 4.2754,
+      "slots": "111111111111110000000011",
       "ppfd_profile": null,
       "intervals": [
         {
           "on": "2026-01-15T00:00+01:00",
-          "off": "2026-01-15T09:58+01:00"
-        },
-        {
-          "on": "2026-01-15T12:02+01:00",
-          "off": "2026-01-15T15:58+01:00"
+          "off": "2026-01-15T13:58+01:00"
         },
         {
           "on": "2026-01-15T22:02+01:00",
@@ -157,91 +149,67 @@
   "events": [
     {
       "at": "2026-01-15T00:00+01:00",
-      "group": "basil",
-      "relay": "R3",
+      "group": "zone_a",
+      "relay": "R1",
       "state": "on",
       "initial": true
     },
     {
       "at": "2026-01-15T00:00+01:00",
-      "group": "lettuce",
+      "group": "zone_b",
       "relay": "R2",
       "state": "on",
       "initial": true
     },
     {
       "at": "2026-01-15T00:00+01:00",
-      "group": "propagation",
-      "relay": "R1",
+      "group": "zone_c",
+      "relay": "R3",
       "state": "on",
       "initial": true
     },
     {
-      "at": "2026-01-15T06:58+01:00",
-      "group": "lettuce",
-      "relay": "R2",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-15T09:02+01:00",
-      "group": "lettuce",
-      "relay": "R2",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-15T09:58+01:00",
-      "group": "basil",
+      "at": "2026-01-15T13:58+01:00",
+      "group": "zone_c",
       "relay": "R3",
       "state": "off"
     },
     {
-      "at": "2026-01-15T12:02+01:00",
-      "group": "basil",
-      "relay": "R3",
-      "state": "on"
-    },
-    {
-      "at": "2026-01-15T15:58+01:00",
-      "group": "basil",
-      "relay": "R3",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-15T15:58+01:00",
-      "group": "lettuce",
-      "relay": "R2",
-      "state": "off"
-    },
-    {
-      "at": "2026-01-15T15:58+01:00",
-      "group": "propagation",
+      "at": "2026-01-15T14:58+01:00",
+      "group": "zone_a",
       "relay": "R1",
       "state": "off"
     },
     {
+      "at": "2026-01-15T14:58+01:00",
+      "group": "zone_b",
+      "relay": "R2",
+      "state": "off"
+    },
+    {
       "at": "2026-01-15T22:02+01:00",
-      "group": "basil",
+      "group": "zone_c",
       "relay": "R3",
       "state": "on"
     },
     {
-      "at": "2026-01-15T22:02+01:00",
-      "group": "lettuce",
-      "relay": "R2",
+      "at": "2026-01-15T23:02+01:00",
+      "group": "zone_a",
+      "relay": "R1",
       "state": "on"
     },
     {
-      "at": "2026-01-15T22:02+01:00",
-      "group": "propagation",
-      "relay": "R1",
+      "at": "2026-01-15T23:02+01:00",
+      "group": "zone_b",
+      "relay": "R2",
       "state": "on"
     }
   ],
   "totals": {
-    "energy_kwh": 315.873,
-    "cost_eur": 12.8119,
-    "baseline_cost_eur": 14.519,
-    "savings_eur": 1.7071,
-    "savings_pct": 11.76
+    "energy_kwh": 285.714,
+    "cost_eur": 12.9926,
+    "baseline_cost_eur": 13.2218,
+    "savings_eur": 0.2292,
+    "savings_pct": 1.73
   }
 }
