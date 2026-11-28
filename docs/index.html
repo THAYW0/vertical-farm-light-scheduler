@@ -148,6 +148,7 @@ small.help { display: block; font-size: 11px; font-weight: 400; color: var(--tex
 .gtable td.calc { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .gtable input.zname { width: 100%; min-width: 110px; max-width: 170px; font-weight: 500; }
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
+.gtable tr.zoff td:not(:last-child) { opacity: .4; }
 .gtable input.switch { appearance: none; -webkit-appearance: none; position: relative; width: 52px; height: 26px; margin: 0 auto; display: block;
   border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: background .15s, border-color .15s; }
 .gtable input.switch::before { content: "Off"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font: 600 10px Inter, sans-serif; color: var(--text-3); }
@@ -310,7 +311,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <p class="step-sub">One row per zone that has its own light switch. Enter PPFD or DLI, the other one follows.</p>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th class="">Zone<small class="help">Click a name to rename it</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">On: one unbroken block</small></th></tr></thead>
+            <thead><tr><th class="">Zone<small class="help">Click a name to rename it</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">On / Off<small class="help">Off: zone left out</small></th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
@@ -337,7 +338,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </div>
         </details>
         <div class="prow">
-          <details class="more"><summary>How the numbers are calculated</summary><p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. The max change per hour keeps transitions gradual; the profile is the cheapest one that respects all limits (an exact linear program). Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p></details>
+          <details class="more"><summary>How the numbers are calculated</summary><p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. The max change per hour keeps transitions gradual; the profile is the cheapest one that respects all limits (an exact linear program). Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day. Switch a zone off to leave it out of the plan.</p></details>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -359,7 +360,6 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       </div>
       <div class="legend">
         <span><i class="sw" style="background:var(--lit)"></i>Light on</span>
-        <span><i class="sw" style="background:var(--lit-priority)"></i>Light on, priority zone</span>
         <span><i class="sw" style="background:var(--blackout);border-top:3px solid var(--text)"></i>Dark period, all zones off</span>
         <span><i class="sw" style="background:var(--shift);border-top:3px solid var(--accent)"></i>Staff shift</span>
         <span class="dimnote">Dimming: darker shade = higher PPFD</span>
@@ -388,14 +388,14 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       <div class="card step">
         <div class="n">STAGE 2</div>
         <h3>Selective peak shedding</h3>
-        <p>Place each zone's remaining light hours in the cheapest slots its rules allow. Non-priority zones are shed during the remaining spikes, priority zones stay in one unbroken block, and enough zones stay lit for staff during shifts.</p>
+        <p>Place each zone's remaining light hours in the cheapest slots its rules allow. Zones are shed during the remaining spikes, each within its block and gap rules, and enough zones stay lit for staff during shifts.</p>
       </div>
     </div>
     <ul class="checks">
       <li><b>Full photoperiod</b> per crop, with the fewest slots that achieve it, even at negative prices</li>
       <li><b>Light blocks ≥ 1 h</b>, so stomata and photosynthesis have time to ramp up again after darkness</li>
       <li><b>Dark gaps ≥ 1 h</b> and a cap on the number of blocks per day</li>
-      <li><b>Priority zones</b> such as propagation are never split</li>
+      <li><b>Continuous light</b> per zone if wanted: one unbroken light period a day</li>
       <li><b>Staff illumination</b>: at least N zones lit during every shift hour</li>
       <li><b>Switching buffers</b> inside the cheaper side of each hour boundary, with the lost minutes counted</li>
       <li><b>15, 30 or 60 min</b> slots, and DST days of 23 or 25 hours</li>
@@ -487,8 +487,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=18"></script>
-<script src="lightshift.js?v=18"></script>
+<script src="site-data.js?v=19"></script>
+<script src="lightshift.js?v=19"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -545,7 +545,7 @@ lightshift plan --source entsoe --sync firebase</pre>
       <td class="r"><input type="number" data-i="${i}" data-k="area_m2" min="1" max="10000" step="1" value="${g.area_m2}" aria-label="${esc(g.name)} area in square metres"></td>
       <td class="r"><input type="number" data-i="${i}" data-dli="${i}" min="0.1" max="80" step="0.1" aria-label="${esc(g.name)} DLI"></td>
       <td class="r calc" data-kw="${i}"></td>
-      <td class="c"><input type="checkbox" role="switch" class="switch" data-i="${i}" data-k="priority" ${g.priority ? "checked" : ""} aria-label="${esc(g.name)} priority"></td></tr>`).join("");
+      <td class="c"><input type="checkbox" role="switch" class="switch" data-i="${i}" data-k="enabled" checked aria-label="${esc(g.name)} on or off"></td></tr>`).join("");
   }
   function readForm() {
     const cfg = JSON.parse(JSON.stringify(base));
@@ -564,7 +564,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     document.querySelectorAll("#gRows input").forEach((el) => {
       const g = cfg.groups[+el.dataset.i];
       if (!el.dataset.k) return;
-      if (el.dataset.k === "priority") g.priority = el.checked;
+      if (el.dataset.k === "enabled") g.enabled = el.checked;
       else if (el.dataset.k === "name") g.name = el.value.trim() || `Zone ${+el.dataset.i + 1}`;
       else g[el.dataset.k] = parseFloat(el.value);
     });
@@ -574,7 +574,11 @@ lightshift plan --source entsoe --sync firebase</pre>
       const dEl = document.querySelector(`[data-dli="${i}"]`);
       if (document.activeElement !== dEl) dEl.value = dli > 0 ? dli.toFixed(1) : "";
       document.querySelector(`[data-kw="${i}"]`).textContent = ok ? Lightshift.powerKw(cfg.lighting, g.ppfd, g.area_m2).toFixed(2) : "–";
+      document.querySelector(`[data-kw="${i}"]`).closest("tr").classList.toggle("zoff", !g.enabled);
     });
+    cfg.groups = cfg.groups.filter((g) => g.enabled).map((g) => { delete g.enabled; g.priority = false; return g; });
+    if (!cfg.groups.length) throw new Error("Switch at least one zone on.");
+    cfg.staff.min_lit_groups = Math.min(cfg.staff.min_lit_groups, cfg.groups.length);
     return cfg;
   }
   fillForm(base);
@@ -631,9 +635,9 @@ lightshift plan --source entsoe --sync firebase</pre>
 
   function render() {
     const day = D.zones[zoneIdx].days[dayIdx], n = day.prices.length, labels = day.labels;
-    const cfg = readForm();
-    let opt, fix;
+    let opt, fix, cfg;
     try {
+      cfg = readForm();
       const input = { prices: day.prices, labels };
       opt = Lightshift.planDay(cfg, input);
       fix = Lightshift.planFixed(cfg, input);
@@ -641,7 +645,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     } catch (e) {
       $("err").textContent = e.message + " Adjust the inputs to get a schedule.";
       $("err").hidden = false;
-      $("chart").innerHTML = ""; $("daystats").innerHTML = ""; $("verdict").textContent = "";
+      $("chart").innerHTML = ""; $("daystats").innerHTML = ""; $("verdict").textContent = ""; $("ppfdBox").hidden = true;
       return;
     }
     const plan = mode === "fixed" ? fix : opt;
