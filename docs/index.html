@@ -25,8 +25,8 @@
   --lit-priority: #12824a;
   --fixed: #a6a6a6;
   --price: #191919;
-  --blackout: rgba(40, 40, 40, 0.10);
-  --shift: rgba(18, 130, 74, 0.10);
+  --blackout: rgba(25, 25, 25, 0.16);
+  --shift: rgba(18, 130, 74, 0.17);
   --good: #12824a;
   --code-bg: #f3f3f1;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
@@ -48,8 +48,8 @@
     --lit-priority: #4cc985;
     --fixed: #6f6f6f;
     --price: #efefef;
-    --blackout: rgba(255, 255, 255, 0.07);
-    --shift: rgba(76, 201, 133, 0.12);
+    --blackout: rgba(255, 255, 255, 0.13);
+    --shift: rgba(76, 201, 133, 0.18);
     --good: #4cc985;
     --code-bg: #222222;
     --shadow: none;
@@ -60,7 +60,7 @@
   --bg: #121212; --surface: #191919; --surface-2: #222222; --border: #2e2e2e;
   --text: #efefef; --text-2: #a8a8a8; --text-3: #7a7a7a; --accent: #4cc985; --accent-soft: #15291e; --on-accent: #0b1a11;
   --lit: #2c8556; --lit-priority: #4cc985; --fixed: #6f6f6f; --price: #efefef;
-  --blackout: rgba(255,255,255,.07); --shift: rgba(76,201,133,.12); --good: #4cc985;
+  --blackout: rgba(255,255,255,.13); --shift: rgba(76,201,133,.18); --good: #4cc985;
   --code-bg: #222222; --shadow: none;
 }
 * { box-sizing: border-box; }
@@ -143,6 +143,7 @@ details.more[open] summary { margin-bottom: 10px; }
 small.help { display: block; font-size: 11px; font-weight: 400; color: var(--text-3); line-height: 1.3; }
 .gtable th small.help { margin-top: 2px; }
 .gtable td.calc { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.gtable input.zname { width: 100%; min-width: 110px; max-width: 170px; font-weight: 500; }
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
 .gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
 th.c, td.c { text-align: center; }
@@ -174,6 +175,7 @@ th.c, td.c { text-align: center; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart text { font-family: Inter, sans-serif; fill: var(--text-3); font-size: 11px; }
 svg.chart .rowlabel { fill: var(--text-2); font-size: 12px; }
+svg.chart .bandlabel { font-size: 11px; font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--text-2); margin-top: 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
@@ -213,9 +215,19 @@ td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 pre.code { background: var(--code-bg); border-radius: 10px; padding: 16px 18px; overflow-x: auto; margin: 0; line-height: 1.6; }
 pre.code .c { color: var(--text-3); }
 
-.about { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; }
+.about { display: grid; grid-template-columns: 340px 1fr; gap: 28px; align-items: start; }
 @media (max-width: 760px) { .about { grid-template-columns: 1fr; } }
-.about p { color: var(--text-2); margin: 0 0 14px; }
+.profile { padding: 20px; }
+.pname { font-size: 20px; font-weight: 700; }
+.prole { color: var(--accent); font-weight: 500; font-size: 14px; margin: 2px 0 14px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0 0 16px; font-size: 14px; }
+.facts dt { color: var(--text-3); font-weight: 500; }
+.facts dd { margin: 0; color: var(--text); }
+.plinks { display: flex; gap: 8px; }
+.story h3 { font-size: 16px; margin: 0 0 8px; }
+.story h3 + p, .story p + h3 { margin-top: 0; }
+.story p { color: var(--text-2); margin: 0 0 16px; }
+.story .next { margin: 0 0 12px; padding-left: 18px; }
 .next li { color: var(--text-2); margin-bottom: 8px; }
 footer { border-top: 1px solid var(--border); padding: 28px 0 48px; color: var(--text-3); font-size: 14px; }
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -286,14 +298,14 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <p class="step-sub">One row per zone that has its own light switch. Enter PPFD or DLI, the other one follows.</p>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th class="">Zone<small class="help">Separately switched area</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
+            <thead><tr><th class="">Zone<small class="help">Click a name to rename it</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
         <div class="pgrid">
           <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"><small class="help">When staff start work</small></label>
           <label>Shift end<input type="time" id="inShiftEnd" step="3600" value="15:00"><small class="help">Same as start: no shift</small></label>
-          <label>Zones lit during shift<input type="number" id="inMinLit" min="0" max="10" step="1" value="2"><small class="help">Minimum lit zones so staff can work</small></label>
+          <label>Zones kept on during shift<input type="number" id="inMinLit" min="0" max="10" step="1" value="2"><small class="help">At least this many zones stay lit while staff work</small></label>
           <label>Room-wide dark period
             <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><small class="help">Hours all zones are dark together, placed on the priciest hours outside the shift</small>
           </label>
@@ -335,8 +347,8 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       <div class="legend">
         <span><i class="sw" style="background:var(--lit)"></i>Light on</span>
         <span><i class="sw" style="background:var(--lit-priority)"></i>Light on, priority zone</span>
-        <span><i class="sw" style="background:var(--blackout);outline:1px solid var(--border)"></i>Room-wide blackout</span>
-        <span><i class="sw" style="background:var(--shift);outline:1px solid var(--border)"></i>Staff shift</span>
+        <span><i class="sw" style="background:var(--blackout);border-top:3px solid var(--text)"></i>Dark period, all zones off</span>
+        <span><i class="sw" style="background:var(--shift);border-top:3px solid var(--accent)"></i>Staff shift</span>
         <span class="dimnote">Dimming: darker shade = higher PPFD</span>
       </div>
       <p class="src" id="zoneSrc"></p>
@@ -417,23 +429,34 @@ lightshift plan --source entsoe --sync firebase</pre>
 </section>
 
 <section id="about">
-  <div class="wrap about">
-    <div>
-      <h2>About</h2>
-      <p>I'm Yasar Ates. I hold an MSc in Biosystems Engineering from Wageningen University &amp; Research, and I work as a Product Engineer at the Jan IngenHousz Institute, where I develop a low-cost gas analyzer.</p>
-      <p>During my MSc I did my internship at GROWY, a vertical farming company. My project there was on how temperature and VPD are distributed across the growing levels. Working on the climate side made me look at lighting as well: it is the largest energy load, and when it runs decides both the bill and the heat the climate system has to handle. Price-aware lighting stayed on my list after the internship, and I built lightshift independently afterwards.</p>
-      <p>It started as local Python scripts for my own experiments. I cleaned them up into a tested package with this page and published it as a public repository, so anyone can use it, check the method or build on it.</p>
-      <p>The two-stage structure, a synchronized blackout followed by selective peak shedding, follows the approach GFN R&amp;D AS described publicly for their facility in Northern Norway. I wanted to see how far exact, explainable optimization could take it, and how much of the saving depends on the baseline.</p>
-      <p>Feedback from growers and engineers is very welcome: <a href="https://github.com/THAYW0/vertical-farm-light-scheduler/issues">open an issue</a>.</p>
-    </div>
-    <div>
-      <h2>Next steps</h2>
-      <ul class="next">
-        <li><b>Light and climate together.</b> Switching lights shifts heat load, and with it temperature and VPD across the racks. Coupling the schedule with climate control is where I want to take this next.</li>
-        <li><b>Grid tariffs.</b> Capacity charges, not only the spot price.</li>
-        <li><b>Validation in a farm.</b> Run next to a real controller and compare simulated with metered cost.</li>
-        <li><b>More markets.</b> Live prices for more bidding zones.</li>
-      </ul>
+  <div class="wrap">
+    <h2>About</h2>
+    <div class="about">
+      <div class="card profile">
+        <div class="pname">Yasar Ates</div>
+        <div class="prole">Product Engineer, Jan IngenHousz Institute</div>
+        <dl class="facts">
+          <dt>Education</dt><dd>MSc Biosystems Engineering, Wageningen University &amp; Research</dd>
+          <dt>Now</dt><dd>Developing a low-cost gas analyzer</dd>
+          <dt>Internship</dt><dd>GROWY (vertical farming): temperature and VPD distribution across growing levels</dd>
+        </dl>
+        <div class="plinks">
+          <a class="btn small primary" href="https://www.linkedin.com/in/yasarates/" target="_blank" rel="noopener">LinkedIn</a>
+          <a class="btn small" href="https://github.com/THAYW0" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <div class="story">
+        <h3>Why this project</h3>
+        <p>Working on climate at GROWY made me look at lighting too: it is the largest energy load, and when it runs sets both the bill and the heat the climate system has to remove. I started with local Python scripts for my own experiments, then turned them into a tested package with this page and made it a public repository, so anyone can use it, check the method or build on it.</p>
+        <p>The two-stage structure (a shared blackout, then selective peak shedding) follows the approach GFN R&amp;D AS described publicly for their farm in Northern Norway. I wanted to see how far exact, explainable optimization can take it.</p>
+        <h3>Next</h3>
+        <ul class="next">
+          <li><b>Light and climate together:</b> heat load, temperature and VPD across racks.</li>
+          <li><b>Grid tariffs:</b> capacity charges, not only the spot price.</li>
+          <li><b>Farm validation:</b> simulated vs. metered cost.</li>
+        </ul>
+        <p class="note">Feedback is welcome: <a href="https://github.com/THAYW0/vertical-farm-light-scheduler/issues">open an issue</a> or message me on LinkedIn.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -445,8 +468,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=13"></script>
-<script src="lightshift.js?v=13"></script>
+<script src="site-data.js?v=14"></script>
+<script src="lightshift.js?v=14"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -494,7 +517,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
     $("inMode").value = cfg.schedule.intensity_mode || "fixed";
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
-      <td>${esc(g.name)}</td>
+      <td><input type="text" class="zname" data-i="${i}" data-k="name" maxlength="24" value="${esc(g.name)}" aria-label="Zone ${i + 1} name"></td>
       <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
       <td class="r"><input type="number" data-i="${i}" data-k="ppfd" min="10" max="2000" step="10" value="${g.ppfd}" aria-label="${esc(g.name)} PPFD"></td>
       <td class="r dim"><input type="number" data-i="${i}" data-k="ppfd_min" min="0" max="2000" step="10" value="${g.ppfd_min ?? ""}" aria-label="${esc(g.name)} minimum PPFD"></td>
@@ -520,6 +543,7 @@ lightshift plan --source entsoe --sync firebase</pre>
       const g = cfg.groups[+el.dataset.i];
       if (!el.dataset.k) return;
       if (el.dataset.k === "priority") g.priority = el.checked;
+      else if (el.dataset.k === "name") g.name = el.value.trim() || `Zone ${+el.dataset.i + 1}`;
       else g[el.dataset.k] = parseFloat(el.value);
     });
     cfg.groups.forEach((g, i) => {
@@ -602,7 +626,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     const groupsCfg = cfg.groups;
     const W = Math.max(300, $("chartWrap").clientWidth);
     const narrow = W < 560;
-    const L = narrow ? 82 : 150, R = 8, T = 14, PH = narrow ? 120 : 150, gap = 22, RH = narrow ? 26 : 30, G = cfg.groups.length;
+    const L = narrow ? 82 : 150, R = 8, T = 34, PH = narrow ? 120 : 150, gap = 22, RH = narrow ? 26 : 30, G = cfg.groups.length;
     const H = T + PH + gap + G * RH + 26;
     const cw = (W - L - R) / n;
     const maxP = Math.max(...day.prices, 1) * 1.1, minP = Math.min(0, ...day.prices);
@@ -610,8 +634,16 @@ lightshift plan --source entsoe --sync firebase</pre>
     const gy0 = T + PH + gap;
     let s = "";
     // shading
-    plan.shift.forEach((v, i) => { if (v) s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--shift")}"/>`; });
-    plan.blackout.forEach(i => { s += `<rect x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - 26}" fill="${css("--blackout")}"/>`; });
+    const segs = (mask) => { const out = []; mask.forEach((v, i) => { if (v && (i === 0 || !mask[i - 1])) out.push([i, i + 1]); else if (v) out[out.length - 1][1] = i + 1; }); return out; };
+    const boMask = day.prices.map((_, i) => plan.blackout.includes(i));
+    const band = (mask, fill, strip, label, txt) => segs(mask).forEach(([a, b]) => {
+      const x = L + a * cw, w = (b - a) * cw;
+      s += `<rect x="${x}" y="${T - 12}" width="${w}" height="${H - T - 14}" fill="${css(fill)}"/>`;
+      s += `<rect x="${x}" y="${T - 12}" width="${w}" height="4" fill="${css(strip)}"/>`;
+      if (w > 44) s += `<text class="bandlabel" x="${x + 4}" y="${T - 16}" style="fill:${css(txt)}">${label}</text>`;
+    });
+    band(plan.shift, "--shift", "--accent", narrow ? "Shift" : "Staff shift", "--accent");
+    band(boMask, "--blackout", "--text", narrow ? "Dark" : "Dark period (all zones off)", "--text");
     // price grid
     const step = maxP > 150 ? 50 : 25;
     for (let v = 0; v <= maxP; v += step) {
@@ -626,7 +658,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     // gantt
     groupsCfg.forEach((g, r) => {
       const y = gy0 + r * RH;
-      const name = narrow ? g.name.replace("Lettuce rack ", "Lettuce ").replace(" rack", "").replace("Propagation", "Propag.").replace("Microgreens", "Micro") : g.name;
+      const max = narrow ? 10 : 20, name = esc(g.name.length > max ? g.name.slice(0, max - 1) + "…" : g.name);
       s += `<text class="rowlabel" x="${L - 10}" y="${y + RH / 2 + 4}" text-anchor="end">${name}${g.priority ? " ★" : ""}</text>`;
       const on = plan.groups[r].on, color = mode === "fixed" ? css("--fixed") : css(g.priority ? "--lit-priority" : "--lit");
       const q = plan.groups[r].ppfd;
@@ -666,7 +698,7 @@ lightshift plan --source entsoe --sync firebase</pre>
       const i = Math.max(0, Math.min(n - 1, Math.floor((x - L) / cw)));
       const cx = L + (i + 0.5) * cw;
       xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", 1);
-      const lit = groupsCfg.map((g, r) => plan.groups[r].on[i] ? g.name + (plan.groups[r].ppfd ? ` ${Math.round(plan.groups[r].ppfd[i])}` : ` ${Math.round(g.ppfd)}`) : null).filter(Boolean);
+      const lit = groupsCfg.map((g, r) => plan.groups[r].on[i] ? esc(g.name) + (plan.groups[r].ppfd ? ` ${Math.round(plan.groups[r].ppfd[i])}` : ` ${Math.round(g.ppfd)}`) : null).filter(Boolean);
       const end = i + 1 < n ? labels[i + 1] : "24:00";
       const tags = [plan.blackout.includes(i) ? "blackout" : "", plan.shift[i] ? "staff shift" : ""].filter(Boolean).join(", ");
       tip.innerHTML = `<b>${labels[i]}–${end}</b>${tags ? ` · ${tags}` : ""}<br>€${day.prices[i].toFixed(2)}/MWh<br>${lit.length} of ${G} zones lit${lit.length ? `<br><span style="color:var(--text-3)">PPFD: ${lit.join(", ")}</span>` : ""}`;
