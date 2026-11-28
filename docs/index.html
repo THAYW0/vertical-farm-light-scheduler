@@ -110,7 +110,19 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
 .explorer { padding: 20px; }
-.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.step-h { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 650; color: var(--text); margin: 6px 0 12px; }
+.step-h .num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--accent); color: var(--on-accent); flex: none; }
+.step-sub { margin: -6px 0 10px 36px; font-size: 13.5px; color: var(--text-2); }
+.explorer .days { margin: 0 0 22px; }
+.planner .tablewrap { margin-bottom: 14px; }
+details.more { font-size: 13px; color: var(--text-2); margin: 4px 0 10px; }
+details.more summary { cursor: pointer; font-weight: 500; color: var(--accent); }
+details.more[open] summary { margin-bottom: 10px; }
+.prow details.more { flex: 1 1 280px; margin: 0; }
+.verdict { font-size: 17px; line-height: 1.5; margin: 0 0 14px; color: var(--text); max-width: 72ch; }
+.verdict b { color: var(--accent); }
+.ctl-label { font-size: 13px; color: var(--text-2); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-start; margin-bottom: 12px; }
 .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; max-width: 100%; scrollbar-width: thin; }
 .day { flex: 0 0 auto; font: 500 13px Inter, sans-serif; padding: 6px 10px; border-radius: 7px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
@@ -118,7 +130,7 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg button { font: 500 13px Inter, sans-serif; padding: 7px 12px; border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
-.planner { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 18px; }
+.planner { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 18px 0; margin-bottom: 18px; }
 .pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 16px; margin-bottom: 14px; }
 @media (max-width: 760px) { .pgrid { grid-template-columns: 1fr 1fr; } }
 .pgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--text-2); }
@@ -150,10 +162,11 @@ th.c, td.c { text-align: center; }
 .err { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: var(--text);
   background: color-mix(in srgb, #ec4647 14%, var(--surface)); border: 1px solid color-mix(in srgb, #ec4647 40%, var(--border)); }
 .chart-wrap { position: relative; width: 100%; }
-.marketbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.marketbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 12px; }
 .marketbar .zonepick { font-size: 15px; color: var(--text); font-weight: 600; }
 .marketbar .zonepick select { font-size: 15px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); padding: 7px 10px; }
 .marketbar .src { margin: 0; }
+@media (max-width: 560px) { .marketbar .zonepick { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; } .marketbar .zonepick select { width: 100%; } }
 .zonepick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); font-weight: 500; }
 .zonepick select { font: 500 13px Inter, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
 .controls .days { flex: 1 1 300px; min-width: 0; }
@@ -167,7 +180,7 @@ svg.chart .rowlabel { fill: var(--text-2); font-size: 12px; }
 .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   padding: 8px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 18px rgba(0,0,0,.12); min-width: 150px; opacity: 0; transition: opacity .1s; }
 .tip b { font-weight: 600; }
-.daystats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+.daystats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 18px; }
 @media (max-width: 760px) { .daystats { grid-template-columns: repeat(2, 1fr); } }
 .ds { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
 .ds .v { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
@@ -233,7 +246,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
   <div class="wrap">
     <p class="eyebrow">Open-source · Vertical farming · Energy</p>
     <h1>Grow lights that check the electricity price first.</h1>
-    <p class="lede">lightshift moves vertical farm lighting into the cheaper hours of the day-ahead market. Every crop still gets its full photoperiod, every rack shares one protected night, and staff always have light to work. No AI: a deterministic optimizer whose every decision traces back to a price and a rule.</p>
+    <p class="lede">lightshift plans when your grow lights run, using tomorrow's day-ahead electricity prices. Each zone keeps its photoperiod and DLI, all racks share one dark period, and staff always have light during the shift. Try it below with real Norwegian and Dutch prices.</p>
     <div class="cta">
       <a class="btn primary" href="#explorer">Plan your room</a>
       <a class="btn" href="https://github.com/THAYW0/vertical-farm-light-scheduler">
@@ -257,15 +270,26 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 <section id="explorer">
   <div class="wrap">
     <h2>Plan your own room</h2>
-    <p class="sub">Enter your working hours and each crop's target photoperiod. The schedule is recomputed in your browser with the same algorithm as the Python package, on real day-ahead prices for the selected market and day: the last two weeks plus tomorrow once it is published (around 13:00 CET). Prices refresh daily. Hover the chart for hourly detail.</p>
+    <p class="sub">Three steps, all in your browser, on real day-ahead prices. Change any number and the schedule updates right away.</p>
     <div class="card explorer">
+      <div class="step-h"><span class="num">1</span>Pick a market and a day</div>
       <div class="marketbar">
         <label class="zonepick">Electricity prices from
           <select id="inZone" aria-label="Electricity market"></select>
         </label>
-        <span class="src">Real day-ahead prices, last two weeks plus tomorrow</span>
+        <span class="src">Last two weeks, plus tomorrow once published (about 13:00 CET)</span>
       </div>
+      <div class="days" id="days" role="group" aria-label="Day"></div>
+
       <form class="planner" id="planner" autocomplete="off" onsubmit="return false">
+        <div class="step-h"><span class="num">2</span>Describe your room</div>
+        <p class="step-sub">One row per zone that has its own light switch. Enter PPFD or DLI, the other one follows.</p>
+        <div class="tablewrap">
+          <table class="gtable">
+            <thead><tr><th class="">Zone<small class="help">Separately switched area</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
+            <tbody id="gRows"></tbody>
+          </table>
+        </div>
         <div class="pgrid">
           <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"><small class="help">When staff start work</small></label>
           <label>Shift end<input type="time" id="inShiftEnd" step="3600" value="15:00"><small class="help">Same as start: no shift</small></label>
@@ -273,31 +297,34 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           <label>Room-wide dark period
             <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><small class="help">Hours all zones are dark together, placed on the priciest hours outside the shift</small>
           </label>
-          <label>Light period per zone
-            <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select><small class="help">Continuous: one unbroken light period per zone</small>
-          </label>
-          <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"><small class="help">Start time of the fixed schedule used for comparison</small></label>
-          <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"><small class="help">Fixture output per watt, sets power</small></label>
           <label>PPFD mode
             <select id="inMode"><option value="fixed">Fixed PPFD</option><option value="dimming">Follow price (dimming)</option></select><small class="help">Dimming: brighter when cheap, dimmer when expensive, same DLI</small>
           </label>
+          <label>Light period per zone
+            <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select><small class="help">Continuous: one unbroken light period per zone</small>
+          </label>
         </div>
-        <div class="tablewrap">
-          <table class="gtable">
-            <thead><tr><th class="">Zone<small class="help">Separately switched area</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
-            <tbody id="gRows"></tbody>
-          </table>
-        </div>
+        <details class="more">
+          <summary>More settings</summary>
+          <div class="pgrid">
+            <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"><small class="help">Fixture output per watt, sets power</small></label>
+            <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"><small class="help">Start time of the fixed schedule used for comparison</small></label>
+          </div>
+        </details>
         <div class="prow">
-          <p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p>
+          <details class="more"><summary>How the numbers are calculated</summary><p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p></details>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
       </form>
+
+      <div class="step-h"><span class="num">3</span>Read the result</div>
+      <p class="verdict" id="verdict"></p>
+      <div class="daystats" id="daystats"></div>
       <div class="controls">
-        <div class="days" id="days" role="group" aria-label="Day"></div>
+        <span class="ctl-label">Chart shows</span>
         <div class="seg" role="group" aria-label="Schedule">
-          <button id="mOpt" aria-pressed="true">Price-aware</button>
+          <button id="mOpt" aria-pressed="true">Price-aware plan</button>
           <button id="mFix" aria-pressed="false">Fixed schedule</button>
         </div>
       </div>
@@ -313,7 +340,6 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <span class="dimnote">Dimming: darker shade = higher PPFD</span>
       </div>
       <p class="src" id="zoneSrc"></p>
-      <div class="daystats" id="daystats"></div>
     </div>
   </div>
 </section>
@@ -419,8 +445,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=12"></script>
-<script src="lightshift.js?v=12"></script>
+<script src="site-data.js?v=13"></script>
+<script src="lightshift.js?v=13"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -447,9 +473,9 @@ lightshift plan --source entsoe --sync firebase</pre>
   const kw = D.config.groups.reduce((a, g) => a + g.ppfd * g.area_m2 / (D.config.lighting.led_efficacy_umol_per_j * D.config.lighting.canopy_utilization) / 1000, 0).toFixed(1);
   const room = `example room: one crop (lettuce) in ${D.config.groups.length} zones, continuous light, ${kw} kW`;
   $("stats").innerHTML = `
-    <div class="stat"><div class="num ${cls(r06.dimming_pct)}">${sg(r06.dimming_pct)}</div><div class="lbl">lighting cost vs. a fixed 06:00 schedule, with price-following PPFD</div></div>
-    <div class="stat"><div class="num ${cls(best.dimming_pct)}">${sg(best.dimming_pct)}</div><div class="lbl">vs. the cheapest fixed schedule in hindsight (lights on ${best.lights_on.slice(0, 5)}), same DLI</div></div>
-    <div class="stat"><div class="num ${best.pct > 0 ? "" : "neutral"}">${sg(best.pct)}</div><div class="lbl">vs. that schedule with on/off shifting only, PPFD fixed${best.pct < 0 ? " (slightly more expensive)" : ""}</div></div>`;
+    <div class="stat"><div class="num ${cls(r06.dimming_pct)}">${sg(r06.dimming_pct)}</div><div class="lbl">lighting cost compared with lights on at 06:00 every day (price-aware plan with dimming)</div></div>
+    <div class="stat"><div class="num ${cls(best.dimming_pct)}">${sg(best.dimming_pct)}</div><div class="lbl">compared with the cheapest fixed start time, picked with hindsight (${best.lights_on.slice(0, 5)})</div></div>
+    <div class="stat"><div class="num neutral">100%</div><div class="lbl">of each zone's photoperiod and DLI delivered, in every plan</div></div>`;
   $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> day-ahead prices (${esc(BT.label)}), ${room}. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
   $("btSub").textContent = `${BT.label}, ${BT.days} days, ${room}. Every plan delivers the same photoperiod and DLI per zone.`;
   $("baseRows").innerHTML = rows.map(b => `<tr><td>${esc(b.lights_on)}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)} <span class="${cls(b.pct)}">${sg(b.pct)}</span></td><td class="r">${eur(b.dimming)} <b class="${cls(b.dimming_pct)}">${sg(b.dimming_pct)}</b></td></tr>`).join("");
@@ -569,7 +595,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     } catch (e) {
       $("err").textContent = e.message + " Adjust the inputs to get a schedule.";
       $("err").hidden = false;
-      $("chart").innerHTML = ""; $("daystats").innerHTML = "";
+      $("chart").innerHTML = ""; $("daystats").innerHTML = ""; $("verdict").textContent = "";
       return;
     }
     const plan = mode === "fixed" ? fix : opt;
@@ -661,11 +687,17 @@ lightshift plan --source entsoe --sync firebase</pre>
     const boEndIdx = (bo.find(i => !bo.includes((i + 1) % n2)) + 1) % n2;
     const boEnd = boEndIdx === 0 ? "24:00" : labels[boEndIdx];
     const sign = pct >= 0 ? "−" : "+";
+    const fmtLong = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    const zname = D.zones[zoneIdx].id;
+    $("verdict").innerHTML = `On ${fmtLong(day.date)} (${zname} prices) the price-aware plan costs <b>${eur(opt.cost)}</b>, ` +
+      (pct >= 0 ? `<b>${Math.abs(pct).toFixed(1)}% less</b>` : `${Math.abs(pct).toFixed(1)}% more`) +
+      ` than switching the lights on at ${cfg.schedule.baseline_lights_on} every day (${eur(fix.cost)}). ` +
+      `All zones are dark together ${boStart}–${boEnd}, the priciest hours outside the shift. Every zone still gets its full photoperiod and DLI.`;
     $("daystats").innerHTML = `
-      <div class="ds"><div class="v">${eur(opt.cost)}</div><div class="k">price-aware cost</div></div>
-      <div class="ds"><div class="v">${eur(fix.cost)}</div><div class="k">fixed ${cfg.schedule.baseline_lights_on} cost</div></div>
-      <div class="ds"><div class="v ${pct >= 0 ? "good" : ""}">${sign}${Math.abs(pct).toFixed(1)}%</div><div class="k">difference this day</div></div>
-      <div class="ds"><div class="v">${boStart}–${boEnd}</div><div class="k">room-wide blackout</div></div>`;
+      <div class="ds"><div class="v">${eur(opt.cost)}</div><div class="k">price-aware plan</div></div>
+      <div class="ds"><div class="v">${eur(fix.cost)}</div><div class="k">fixed, lights on ${cfg.schedule.baseline_lights_on}</div></div>
+      <div class="ds"><div class="v ${pct >= 0 ? "good" : ""}">${sign}${Math.abs(pct).toFixed(1)}%</div><div class="k">difference</div></div>
+      <div class="ds"><div class="v">${boStart}–${boEnd}</div><div class="k">shared dark period</div></div>`;
   }
   render();
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
