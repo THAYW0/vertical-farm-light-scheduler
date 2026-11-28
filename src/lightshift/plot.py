@@ -11,11 +11,12 @@ from .scheduler import DayPlan
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e6e6e6"
-LIT = "#257de0"
-LIT_PRIORITY = "#6a4ce2"
+LIT = "#6cc995"
+LIT_PRIORITY = "#12824a"
 BASELINE = "#a6a6a6"
 BLACKOUT = "#3a3a3a"
-SHIFT = "#f2a600"
+SHIFT = "#12824a"
+ACCENT = "#12824a"
 
 
 def _style(ax) -> None:
@@ -134,7 +135,11 @@ def plot_backtest(result: BacktestResult, path: str | Path, label: str = "synthe
     fig.patch.set_facecolor("white")
     ax.bar([i - w / 2 - 0.01 for i in xs], [d.fixed.cost_eur for d in days], w, color=BASELINE, label="Fixed schedule")
     ax.bar(
-        [i + w / 2 + 0.01 for i in xs], [d.optimized.cost_eur for d in days], w, color=LIT, label="Price-aware schedule"
+        [i + w / 2 + 0.01 for i in xs],
+        [d.optimized.cost_eur for d in days],
+        w,
+        color=ACCENT,
+        label="Price-aware schedule",
     )
     step = 1 if len(days) <= 21 else 7
     ax.set_xticks(xs[::step])
