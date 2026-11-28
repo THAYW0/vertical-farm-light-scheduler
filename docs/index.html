@@ -271,7 +271,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
   <div class="wrap">
     <p class="eyebrow">Open-source · Vertical farming · Energy</p>
     <h1>Grow lights that check the electricity price first.</h1>
-    <p class="lede">lightshift plans when your grow lights run, using tomorrow's day-ahead electricity prices. Each zone keeps its photoperiod and DLI, all racks share one dark period, and staff always have light during the shift. Try it below with real Norwegian and Dutch prices.</p>
+    <p class="lede">lightshift plans when your grow lights run, using tomorrow's day-ahead electricity prices. Each zone keeps its photoperiod and DLI, all racks share one dark period, and staff always have light during the shift. Try it below with real Norwegian, Dutch and Turkish prices.</p>
     <div class="cta">
       <a class="btn primary" href="#explorer">Plan your room</a>
       <a class="btn" href="https://github.com/THAYW0/vertical-farm-light-scheduler">
@@ -396,6 +396,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       <li><b>Light blocks ≥ 1 h</b>, so stomata and photosynthesis have time to ramp up again after darkness</li>
       <li><b>Dark gaps ≥ 1 h</b> and a cap on the number of blocks per day</li>
       <li><b>Continuous light</b> per zone if wanted: one unbroken light period a day</li>
+      <li><b>Price-following PPFD</b> (optional): same DLI, brighter in cheap hours, with a limit on the change per hour; solved exactly as a small linear program</li>
       <li><b>Staff illumination</b>: at least N zones lit during every shift hour</li>
       <li><b>Switching buffers</b> inside the cheaper side of each hour boundary, with the lost minutes counted</li>
       <li><b>15, 30 or 60 min</b> slots, and DST days of 23 or 25 hours</li>
@@ -430,7 +431,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 <section>
   <div class="wrap">
     <h2>Run it</h2>
-    <p class="sub">Works offline with the bundled price history, or live from ENTSO-E, hvakosterstrommen.no or energy-charts.info.</p>
+    <p class="sub">Works offline with the bundled price history, or live from ENTSO-E, hvakosterstrommen.no, energy-charts.info or EPİAŞ (Türkiye).</p>
 <pre class="code"><span class="c"># install</span>
 git clone https://github.com/THAYW0/vertical-farm-light-scheduler.git
 cd vertical-farm-light-scheduler && pip install -e ".[plot]"
@@ -487,8 +488,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=19"></script>
-<script src="lightshift.js?v=19"></script>
+<script src="site-data.js?v=20"></script>
+<script src="lightshift.js?v=20"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -518,7 +519,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     <div class="stat"><div class="num ${cls(r06.dimming_pct)}">${sg(r06.dimming_pct)}</div><div class="lbl">lighting cost compared with lights on at 06:00 every day (price-aware plan with dimming)</div></div>
     <div class="stat"><div class="num ${cls(best.dimming_pct)}">${sg(best.dimming_pct)}</div><div class="lbl">compared with the cheapest fixed start time, picked with hindsight (${best.lights_on.slice(0, 5)})</div></div>
     <div class="stat"><div class="num neutral">100%</div><div class="lbl">of each zone's photoperiod and DLI delivered, in every plan</div></div>`;
-  $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> day-ahead prices (${esc(BT.label)}), ${room}. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
+  $("statsNote").innerHTML = `Backtest over ${BT.days} days of <b>real</b> NO4 day-ahead prices (1 Dec 2025 to 28 Feb 2026), ${room}. Simulated lighting cost, not measured in a farm; grid tariffs and HVAC effects are not included.`;
   $("btSub").textContent = `${BT.label}, ${BT.days} days, ${room}. Every plan delivers the same photoperiod and DLI per zone.`;
   $("baseRows").innerHTML = rows.map(b => `<tr><td>${esc(b.lights_on)}</td><td class="r">${eur(b.fixed)}</td><td class="r">${eur(b.optimized)} <span class="${cls(b.pct)}">${sg(b.pct)}</span></td><td class="r">${eur(b.dimming)} <b class="${cls(b.dimming_pct)}">${sg(b.dimming_pct)}</b></td></tr>`).join("");
   $("btCallout").textContent = `The baseline matters. Against a daytime schedule, most of the on/off saving comes from moving the night onto the evening peak; against the best fixed schedule in hindsight, on/off shifting alone ${best.pct >= 0 ? `saves only ${best.pct}%` : `costs ${-best.pct}% more, because that start hour is picked with hindsight while the optimizer must also keep zones lit for staff`}. Price-following PPFD is what keeps a meaningful gain (${best.dimming_pct}%), because it uses the price spread inside the lit hours, not only around them. It assumes power scales linearly with PPFD at constant efficacy.`;

@@ -6,13 +6,13 @@
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
-**Project page with an interactive planner (enter your shift hours and photoperiods): https://thayw0.github.io/vertical-farm-light-scheduler/**
+**Project page with an interactive planner on live day-ahead prices for Norway (NO4), the Netherlands and Türkiye: https://thayw0.github.io/vertical-farm-light-scheduler/**
 
 Day-ahead electricity prices are published around noon for the next day, and the rules a lighting schedule must follow can be written down exactly. So this scheduler uses no machine learning: it is a small, deterministic optimizer whose every decision can be traced back to a price and a constraint.
 
 ![Example schedule](docs/img/schedule_example.png)
 
-*15 January 2026, real NO4 day-ahead prices. Top: price. Bottom: when each zone is lit. Grey band is the room-wide blackout, yellow band is the staff shift.*
+*15 January 2026, real NO4 day-ahead prices. Top: price. Bottom: when each zone is lit. Grey band is the room-wide blackout, green band is the staff shift.*
 
 ## How it works
 
