@@ -480,8 +480,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=16"></script>
-<script src="lightshift.js?v=16"></script>
+<script src="site-data.js?v=17"></script>
+<script src="lightshift.js?v=17"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -749,8 +749,14 @@ lightshift plan --source entsoe --sync firebase</pre>
         const col = palette[r % 3], dash = dashes[Math.floor(r / 3) % dashes.length], q = gp.ppfd || gp.on.map(o => o ? cfg.groups[r].ppfd : 0);
         const off = 1.5 * (r - (G - 1) / 2);  // tiny offset so identical zones stay visible
         let d = "";
+        // linear ramps between hourly setpoints, drawn through slot midpoints; with flat half
+        // hours at the ends of each light block the area (the DLI) equals the hourly values exactly
         q.forEach((v, i) => {
-          if (v > 0) d += `${i === 0 || !(q[i - 1] > 0) ? "M" : "L"}${L + i * cw2},${qy(v) + off}H${L + (i + 1) * cw2}`;
+          if (!(v > 0)) return;
+          const mid = L + (i + 0.5) * cw2, y = qy(v) + off;
+          if (i === 0 || !(q[i - 1] > 0)) d += `M${L + i * cw2},${y}H${mid}`;
+          else d += `L${mid},${y}`;
+          if (i === n - 1 || !(q[i + 1] > 0)) d += `H${L + (i + 1) * cw2}`;
         });
         t += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>`;
         t += `<line x1="${L}" x2="${W2 - R}" y1="${qy(cfg.groups[r].ppfd)}" y2="${qy(cfg.groups[r].ppfd)}" stroke="${col}" stroke-width="1" stroke-dasharray="4 4" opacity=".8"/>`;
