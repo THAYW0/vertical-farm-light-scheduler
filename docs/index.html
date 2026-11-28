@@ -122,6 +122,9 @@ details.more[open] summary { margin-bottom: 10px; }
 .verdict { font-size: 17px; line-height: 1.5; margin: 0 0 14px; color: var(--text); max-width: 72ch; }
 .verdict b { color: var(--accent); }
 .ctl-label { font-size: 13px; color: var(--text-2); }
+.ppfdbox { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.ppfdbox h3 { font-size: 16px; margin: 0 0 4px; }
+.step-sub0 { margin: 0 0 10px; font-size: 13.5px; color: var(--text-2); max-width: 72ch; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-start; margin-bottom: 12px; }
 .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; max-width: 100%; scrollbar-width: thin; }
 .day { flex: 0 0 auto; font: 500 13px Inter, sans-serif; padding: 6px 10px; border-radius: 7px; cursor: pointer;
@@ -351,6 +354,12 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <span><i class="sw" style="background:var(--shift);border-top:3px solid var(--accent)"></i>Staff shift</span>
         <span class="dimnote">Dimming: darker shade = higher PPFD</span>
       </div>
+      <div class="ppfdbox" id="ppfdBox" hidden>
+        <h3>Light intensity through the day</h3>
+        <p class="step-sub0">PPFD per zone in the price-aware plan: higher when electricity is cheap, lower when it is expensive. Dashed lines are each zone's average target, so the DLI stays the same.</p>
+        <div class="chart-wrap" id="ppfdWrap"><svg class="chart" id="ppfdChart" role="img" aria-label="PPFD per zone through the day"></svg></div>
+        <div class="legend" id="ppfdLegend"></div>
+      </div>
       <p class="src" id="zoneSrc"></p>
     </div>
   </div>
@@ -468,8 +477,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=14"></script>
-<script src="lightshift.js?v=14"></script>
+<script src="site-data.js?v=15"></script>
+<script src="lightshift.js?v=15"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -711,6 +720,39 @@ lightshift plan --source entsoe --sync firebase</pre>
     const leave = () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); };
     hit.addEventListener("mousemove", move); hit.addEventListener("mouseleave", leave);
     hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
+
+    // PPFD through the day (dimming only)
+    const dimOn = cfg.schedule.intensity_mode === "dimming" && opt.groups.some(g => g.ppfd);
+    $("ppfdBox").hidden = !dimOn;
+    if (dimOn) {
+      const W2 = Math.max(300, $("ppfdWrap").clientWidth), T2 = 12, PH2 = narrow ? 130 : 170, H2 = T2 + PH2 + 26;
+      const cw2 = (W2 - L - R) / n;
+      const top = Math.max(...cfg.groups.map(g => g.ppfd_max || g.ppfd), ...opt.groups.map(g => Math.max(...(g.ppfd || [0])))) * 1.08;
+      const qy = (v) => T2 + PH2 - v / top * PH2;
+      const palette = [css("--accent"), css("--lit"), css("--text")], dashes = ["", "", "", "6 3", "2 3"];
+      let t = "";
+      segs(opt.shift).forEach(([a, b]) => { t += `<rect x="${L + a * cw2}" y="${T2}" width="${(b - a) * cw2}" height="${PH2}" fill="${css("--shift")}"/>`; });
+      segs(day.prices.map((_, i) => opt.blackout.includes(i))).forEach(([a, b]) => { t += `<rect x="${L + a * cw2}" y="${T2}" width="${(b - a) * cw2}" height="${PH2}" fill="${css("--blackout")}"/>`; });
+      const st = top > 600 ? 200 : 100;
+      for (let v = 0; v <= top; v += st) {
+        t += `<line x1="${L}" x2="${W2 - R}" y1="${qy(v)}" y2="${qy(v)}" stroke="${css("--border")}"/>`;
+        t += `<text x="${L - 8}" y="${qy(v) + 4}" text-anchor="end">${v}</text>`;
+      }
+      t += `<text x="${L - 8}" y="${T2 - 1}" text-anchor="end">µmol/m²/s</text>`;
+      opt.groups.forEach((gp, r) => {
+        const col = palette[r % 3], dash = dashes[Math.floor(r / 3) % dashes.length], q = gp.ppfd || gp.on.map(o => o ? cfg.groups[r].ppfd : 0);
+        const off = 1.5 * (r - (G - 1) / 2);  // tiny offset so identical zones stay visible
+        let d = "";
+        q.forEach((v, i) => {
+          if (v > 0) d += `${i === 0 || !(q[i - 1] > 0) ? "M" : "L"}${L + i * cw2},${qy(v) + off}H${L + (i + 1) * cw2}`;
+        });
+        t += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linejoin="round"/>`;
+        t += `<line x1="${L}" x2="${W2 - R}" y1="${qy(cfg.groups[r].ppfd)}" y2="${qy(cfg.groups[r].ppfd)}" stroke="${col}" stroke-width="1" stroke-dasharray="4 4" opacity=".8"/>`;
+      });
+      for (let i = 0; i <= n; i += every) t += `<text x="${L + i * cw2}" y="${H2 - 8}" text-anchor="middle">${i < n ? labels[i] : "24:00"}</text>`;
+      const sv = $("ppfdChart"); sv.setAttribute("viewBox", `0 0 ${W2} ${H2}`); sv.innerHTML = t;
+      $("ppfdLegend").innerHTML = cfg.groups.map((g, r) => `<span><i class="sw" style="background:${palette[r % 3]}"></i>${esc(g.name)}: ${Math.round(Math.min(...(opt.groups[r].ppfd || [g.ppfd]).filter(v => v > 0)))}–${Math.round(Math.max(...(opt.groups[r].ppfd || [g.ppfd])))}, avg ${Math.round(g.ppfd)}</span>`).join("");
+    }
 
     // day stats
     const pct = fix.cost > 0 ? 100 * (fix.cost - opt.cost) / fix.cost : 0;
