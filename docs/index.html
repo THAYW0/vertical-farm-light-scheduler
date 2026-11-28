@@ -148,7 +148,14 @@ small.help { display: block; font-size: 11px; font-weight: 400; color: var(--tex
 .gtable td.calc { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .gtable input.zname { width: 100%; min-width: 110px; max-width: 170px; font-weight: 500; }
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
-.gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
+.gtable input.switch { appearance: none; -webkit-appearance: none; position: relative; width: 52px; height: 26px; margin: 0 auto; display: block;
+  border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: background .15s, border-color .15s; }
+.gtable input.switch::before { content: "Off"; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font: 600 10px Inter, sans-serif; color: var(--text-3); }
+.gtable input.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+.gtable input.switch:checked { background: var(--accent); border-color: var(--accent); }
+.gtable input.switch:checked::before { content: "On"; left: 8px; right: auto; color: var(--on-accent); }
+.gtable input.switch:checked::after { left: 29px; }
+.gtable input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 th.c, td.c { text-align: center; }
 .gtable .dim { display: none; }
 .planner .dimonly { display: none; }
@@ -303,7 +310,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
         <p class="step-sub">One row per zone that has its own light switch. Enter PPFD or DLI, the other one follows.</p>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th class="">Zone<small class="help">Click a name to rename it</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
+            <thead><tr><th class="">Zone<small class="help">Click a name to rename it</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">On: one unbroken block</small></th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
@@ -480,8 +487,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=17"></script>
-<script src="lightshift.js?v=17"></script>
+<script src="site-data.js?v=18"></script>
+<script src="lightshift.js?v=18"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -538,7 +545,7 @@ lightshift plan --source entsoe --sync firebase</pre>
       <td class="r"><input type="number" data-i="${i}" data-k="area_m2" min="1" max="10000" step="1" value="${g.area_m2}" aria-label="${esc(g.name)} area in square metres"></td>
       <td class="r"><input type="number" data-i="${i}" data-dli="${i}" min="0.1" max="80" step="0.1" aria-label="${esc(g.name)} DLI"></td>
       <td class="r calc" data-kw="${i}"></td>
-      <td class="c"><input type="checkbox" data-i="${i}" data-k="priority" ${g.priority ? "checked" : ""} aria-label="${esc(g.name)} priority"></td></tr>`).join("");
+      <td class="c"><input type="checkbox" role="switch" class="switch" data-i="${i}" data-k="priority" ${g.priority ? "checked" : ""} aria-label="${esc(g.name)} priority"></td></tr>`).join("");
   }
   function readForm() {
     const cfg = JSON.parse(JSON.stringify(base));
