@@ -117,16 +117,23 @@ def _plan_from_solution(group: LightingGroup, sol: GroupSolution, slot_minutes: 
     )
 
 
-def dim_by_price(group: LightingGroup, on, prices, slot_minutes: int) -> tuple[float, ...]:
+def dim_by_price(
+    group: LightingGroup, on, prices, slot_minutes: int, ramp_per_hour: float | None = None
+) -> tuple[float, ...]:
     """Per-slot PPFD inside the lit slots that keeps the daily light integral.
 
-    Every lit slot starts at ``ppfd_min``; the light still needed to reach
-    PPFD x photoperiod is added to the cheapest lit slots first, up to
-    ``ppfd_max``. Power is linear in PPFD, so for a given on/off pattern this
-    greedy fill is the exact optimum of the linear program
-    min sum(price_t * ppfd_t) s.t. sum(ppfd_t) * dt = DLI, min <= ppfd_t <= max.
+    Solves the linear program
+        min sum(price_t * ppfd_t)
+        s.t. sum(ppfd_t) * dt = PPFD x photoperiod,  min <= ppfd_t <= max,
+             |ppfd_t - ppfd_t-1| <= ramp * dt for neighbouring lit slots (optional).
+    Power is linear in PPFD, so this is the cheapest light profile for a given
+    on/off pattern. Without a ramp limit the optimum is a greedy fill: every lit
+    slot starts at ``ppfd_min`` and the rest goes to the cheapest slots first.
+    With a ramp limit, the greedy profile is used when it already respects the
+    limit, otherwise a small exact simplex solves the program.
     """
     h = slot_minutes / 60
+    n = len(on)
     lit = [i for i, v in enumerate(on) if v]
     need = group.ppfd * group.photoperiod_hours  # umol m-2 s-1 x h
     lo, hi = group.ppfd_min, group.ppfd_max
@@ -134,7 +141,7 @@ def dim_by_price(group: LightingGroup, on, prices, slot_minutes: int) -> tuple[f
         raise InfeasibleScheduleError(f"group {group.id}: ppfd_min {lo:g} already exceeds the daily light target")
     if hi * h * len(lit) < need - 1e-9:
         raise InfeasibleScheduleError(f"group {group.id}: ppfd_max {hi:g} cannot reach the daily light target")
-    out = [0.0] * len(on)
+    out = [0.0] * n
     for i in lit:
         out[i] = lo
     remaining = need - lo * h * len(lit)
@@ -144,13 +151,104 @@ def dim_by_price(group: LightingGroup, on, prices, slot_minutes: int) -> tuple[f
         add = min((hi - lo) * h, remaining)
         out[i] = lo + add / h
         remaining -= add
+    if ramp_per_hour is None or not lit:
+        return tuple(out)
+    r = ramp_per_hour * h
+    pairs = [(i, (i + 1) % n) for i in lit if on[(i + 1) % n] and (i + 1) % n != i]
+    if all(abs(out[a] - out[b]) <= r + 1e-9 for a, b in pairs):
+        return tuple(out)
+    pos = {i: k for k, i in enumerate(lit)}
+    x = _ramp_lp([prices[i] for i in lit], hi - lo, [(pos[a], pos[b]) for a, b in pairs], r, need / h - lo * len(lit))
+    for k, i in enumerate(lit):
+        out[i] = lo + x[k]
     return tuple(out)
 
 
-def _dimmed_plan(plan: GroupPlan, prices, slot_minutes: int) -> GroupPlan:
+def _ramp_lp(c, upper, pairs, r, total):
+    """min c.x  s.t.  0 <= x <= upper, |x_a - x_b| <= r for (a, b) in pairs, sum(x) = total.
+
+    Dense two-phase simplex with Bland's rule (deterministic, no cycling). Small
+    by construction (one variable per lit slot). docs/lightshift.js runs the same
+    steps in the same order, so both give the same profile.
+    """
+    m = len(c)
+    rows = []
+    for k in range(m):
+        rows.append(([1.0 if j == k else 0.0 for j in range(m)], upper))
+    for a, b in pairs:
+        for s1, s2 in ((a, b), (b, a)):
+            coef = [0.0] * m
+            coef[s1] += 1.0
+            coef[s2] -= 1.0
+            rows.append((coef, r))
+    ns = len(rows)
+    ncol = m + ns + 1  # x, slacks, artificial
+    tab = []
+    for k, (coef, rhs) in enumerate(rows):
+        row = coef + [0.0] * ns + [0.0, rhs]
+        row[m + k] = 1.0
+        tab.append(row)
+    tab.append([1.0] * m + [0.0] * ns + [1.0, total])
+    basis = list(range(m, m + ns)) + [m + ns]
+    eps = 1e-9
+
+    def solve(cost, allowed):
+        while True:
+            enter = -1
+            for j in range(ncol):
+                if not allowed[j]:
+                    continue
+                d = cost[j]
+                for i in range(len(tab)):
+                    d -= cost[basis[i]] * tab[i][j]
+                if d < -eps:
+                    enter = j
+                    break
+            if enter < 0:
+                return
+            leave, best = -1, 0.0
+            for i in range(len(tab)):
+                a = tab[i][enter]
+                if a > eps:
+                    ratio = tab[i][-1] / a
+                    if leave < 0 or ratio < best - eps or (abs(ratio - best) <= eps and basis[i] < basis[leave]):
+                        leave, best = i, ratio
+            if leave < 0:
+                raise InfeasibleScheduleError("dimming program is unbounded")
+            pivot(leave, enter)
+
+    def pivot(i0, j0):
+        p = tab[i0][j0]
+        tab[i0] = [v / p for v in tab[i0]]
+        for i in range(len(tab)):
+            if i != i0:
+                f = tab[i][j0]
+                if f != 0.0:
+                    tab[i] = [v - f * w for v, w in zip(tab[i], tab[i0])]
+        basis[i0] = j0
+
+    phase1 = [0.0] * ncol
+    phase1[ncol - 1] = 1.0
+    solve(phase1, [True] * ncol)
+    for i in range(len(tab)):  # drive a degenerate artificial out of the basis
+        if basis[i] == ncol - 1:
+            for j in range(ncol - 1):
+                if abs(tab[i][j]) > eps:
+                    pivot(i, j)
+                    break
+    phase2 = list(c) + [0.0] * (ns + 1)
+    solve(phase2, [True] * (ncol - 1) + [False])
+    x = [0.0] * m
+    for i, j in enumerate(basis):
+        if j < m:
+            x[j] = tab[i][-1]
+    return [min(max(v, 0.0), upper) for v in x]
+
+
+def _dimmed_plan(plan: GroupPlan, prices, slot_minutes: int, ramp_per_hour: float | None = None) -> GroupPlan:
     g = plan.group
     h = slot_minutes / 60
-    ppfd = dim_by_price(g, plan.on, prices, slot_minutes)
+    ppfd = dim_by_price(g, plan.on, prices, slot_minutes, ramp_per_hour)
     kw_per = g.power_kw / g.ppfd
     energy = [kw_per * q * h for q in ppfd]
     return replace(
@@ -269,7 +367,7 @@ def shed_peaks(cfg: Config, prices, shift_mask, blackout: tuple[int, int]) -> li
             )
         )
     if s.intensity_mode == "dimming":
-        plans = [_dimmed_plan(p, prices, res) for p in plans]
+        plans = [_dimmed_plan(p, prices, res, s.ppfd_ramp_per_hour) for p in plans]
     return plans
 
 

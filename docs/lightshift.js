@@ -166,18 +166,18 @@
       const on = Array.from({ length: n }, (_, i) => sol.on[(i - r + n) % n]);
       return groupResult(g, on, sol.delivered, prices, res);
     });
-    if (s.intensity_mode === "dimming") return plans.map((p, k) => dimmed(cfg.groups[k], p, prices, res));
+    if (s.intensity_mode === "dimming") return plans.map((p, k) => dimmed(cfg.groups[k], p, prices, res, s.ppfd_ramp_per_hour));
     return plans;
   }
 
   /** Keep the daily light integral; push PPFD up in the cheapest lit slots (exact LP optimum). */
-  function dimByPrice(g, on, prices, slotMin) {
-    const h = slotMin / 60, lit = [];
+  function dimByPrice(g, on, prices, slotMin, rampPerHour) {
+    const h = slotMin / 60, n = on.length, lit = [];
     on.forEach((v, i) => { if (v) lit.push(i); });
     const need = g.ppfd * g.photoperiod_hours, lo = g.ppfd_min, hi = g.ppfd_max;
     if (lo * h * lit.length > need + 1e-9) throw new Error(`${g.name}: minimum PPFD ${lo} already exceeds the daily light target.`);
     if (hi * h * lit.length < need - 1e-9) throw new Error(`${g.name}: maximum PPFD ${hi} cannot reach the daily light target.`);
-    const out = new Array(on.length).fill(0);
+    const out = new Array(n).fill(0);
     lit.forEach((i) => (out[i] = lo));
     let remaining = need - lo * h * lit.length;
     const order = lit.slice().sort((a, b) => prices[a] - prices[b] || a - b);
@@ -187,11 +187,84 @@
       out[i] = lo + add / h;
       remaining -= add;
     }
+    if (rampPerHour == null || !lit.length) return out;
+    const r = rampPerHour * h;
+    const pairs = lit.filter((i) => on[(i + 1) % n] && (i + 1) % n !== i).map((i) => [i, (i + 1) % n]);
+    if (pairs.every(([a, b]) => Math.abs(out[a] - out[b]) <= r + 1e-9)) return out;
+    const pos = {};
+    lit.forEach((i, k) => (pos[i] = k));
+    const x = rampLp(lit.map((i) => prices[i]), hi - lo, pairs.map(([a, b]) => [pos[a], pos[b]]), r, need / h - lo * lit.length);
+    lit.forEach((i, k) => (out[i] = lo + x[k]));
     return out;
   }
 
-  function dimmed(g, plan, prices, slotMin) {
-    const h = slotMin / 60, ppfd = dimByPrice(g, plan.on, prices, slotMin), kwPer = g.power_kw / g.ppfd;
+  /** Same dense two-phase simplex (Bland's rule) as scheduler._ramp_lp, step for step. */
+  function rampLp(c, upper, pairs, r, total) {
+    const m = c.length, rows = [];
+    for (let k = 0; k < m; k++) rows.push([Array.from({ length: m }, (_, j) => (j === k ? 1 : 0)), upper]);
+    for (const [a, b] of pairs) {
+      for (const [s1, s2] of [[a, b], [b, a]]) {
+        const coef = new Array(m).fill(0);
+        coef[s1] += 1; coef[s2] -= 1;
+        rows.push([coef, r]);
+      }
+    }
+    const ns = rows.length, ncol = m + ns + 1, eps = 1e-9;
+    const tab = rows.map(([coef, rhs], k) => {
+      const row = coef.concat(new Array(ns).fill(0), [0, rhs]);
+      row[m + k] = 1;
+      return row;
+    });
+    tab.push(new Array(m).fill(1).concat(new Array(ns).fill(0), [1, total]));
+    const basis = Array.from({ length: ns }, (_, k) => m + k).concat([m + ns]);
+    const pivot = (i0, j0) => {
+      const p = tab[i0][j0];
+      tab[i0] = tab[i0].map((v) => v / p);
+      for (let i = 0; i < tab.length; i++) {
+        if (i === i0) continue;
+        const f = tab[i][j0];
+        if (f !== 0) tab[i] = tab[i].map((v, j) => v - f * tab[i0][j]);
+      }
+      basis[i0] = j0;
+    };
+    const solve = (cost, allowed) => {
+      for (;;) {
+        let enter = -1;
+        for (let j = 0; j < ncol; j++) {
+          if (!allowed[j]) continue;
+          let d = cost[j];
+          for (let i = 0; i < tab.length; i++) d -= cost[basis[i]] * tab[i][j];
+          if (d < -eps) { enter = j; break; }
+        }
+        if (enter < 0) return;
+        let leave = -1, best = 0;
+        for (let i = 0; i < tab.length; i++) {
+          const a = tab[i][enter];
+          if (a > eps) {
+            const ratio = tab[i][tab[i].length - 1] / a;
+            if (leave < 0 || ratio < best - eps || (Math.abs(ratio - best) <= eps && basis[i] < basis[leave])) { leave = i; best = ratio; }
+          }
+        }
+        if (leave < 0) throw new Error("Dimming program is unbounded.");
+        pivot(leave, enter);
+      }
+    };
+    const phase1 = new Array(ncol).fill(0);
+    phase1[ncol - 1] = 1;
+    solve(phase1, new Array(ncol).fill(true));
+    for (let i = 0; i < tab.length; i++) {
+      if (basis[i] === ncol - 1) {
+        for (let j = 0; j < ncol - 1; j++) if (Math.abs(tab[i][j]) > eps) { pivot(i, j); break; }
+      }
+    }
+    solve(c.concat(new Array(ns + 1).fill(0)), new Array(ncol - 1).fill(true).concat([false]));
+    const x = new Array(m).fill(0);
+    basis.forEach((j, i) => { if (j < m) x[j] = tab[i][tab[i].length - 1]; });
+    return x.map((v) => Math.min(Math.max(v, 0), upper));
+  }
+
+  function dimmed(g, plan, prices, slotMin, rampPerHour) {
+    const h = slotMin / 60, ppfd = dimByPrice(g, plan.on, prices, slotMin, rampPerHour), kwPer = g.power_kw / g.ppfd;
     const energy = ppfd.map((q) => kwPer * q * h);
     let e = 0, c = 0;
     energy.forEach((x, i) => { e += x; c += (prices[i] * x) / 1000; });
@@ -220,6 +293,7 @@
     withPower(cfg);
     const s = cfg.schedule;
     if (!cfg.groups.length) throw new Error("Add at least one lighting group.");
+    if (s.ppfd_ramp_per_hour != null && !(s.ppfd_ramp_per_hour > 0)) throw new Error("Max PPFD change per hour must be above 0.");
     if (s.intensity_mode === "dimming") {
       for (const g of cfg.groups) {
         if (!(g.ppfd > 0) || g.ppfd_min == null || g.ppfd_max == null) throw new Error(`${g.name}: dimming needs a target, minimum and maximum PPFD.`);

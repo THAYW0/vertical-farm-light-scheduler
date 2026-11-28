@@ -200,3 +200,42 @@ def test_dli_in_config_becomes_average_ppfd():
     assert cfg.groups[0].dli == pytest.approx(14.4)
     with pytest.raises(ConfigError):
         config_from_dict({"groups": [g | {"ppfd": 250}]})
+
+
+def test_ramp_lp_is_feasible_and_beats_integer_brute_force():
+    import itertools
+    import random
+
+    from lightshift.scheduler import _ramp_lp
+
+    rng = random.Random(3)
+    for _ in range(30):
+        m, upper, r = 6, 4.0, float(rng.choice([1, 2]))
+        pairs = [(k, k + 1) for k in range(m - 1)]
+        total = float(rng.randint(4, 20))
+        c = [rng.uniform(-20, 120) for _ in range(m)]
+        x = _ramp_lp(c, upper, pairs, r, total)
+        assert sum(x) == pytest.approx(total, abs=1e-7)
+        assert all(-1e-9 <= v <= upper + 1e-9 for v in x)
+        assert all(abs(x[a] - x[b]) <= r + 1e-7 for a, b in pairs)
+        best = min(
+            sum(ci * vi for ci, vi in zip(c, v))
+            for v in itertools.product(range(5), repeat=m)
+            if sum(v) == total and all(abs(v[a] - v[b]) <= r for a, b in pairs)
+        )
+        assert sum(ci * vi for ci, vi in zip(c, x)) <= best + 1e-7
+
+
+def test_dimming_ramp_limits_hourly_change_and_keeps_dli(example_cfg, sample_csv):
+    from dataclasses import replace
+
+    cfg = replace(example_cfg, schedule=replace(example_cfg.schedule, intensity_mode="dimming", ppfd_ramp_per_hour=50))
+    prices = load_csv(sample_csv)
+    day = prices.local_days(cfg.timezone)[3]
+    plan = plan_day(cfg, prices.slice_local_day(day, cfg.timezone), day)
+    for gp in plan.groups:
+        q, n = gp.ppfd, len(gp.ppfd)
+        for i in range(n):
+            if q[i] > 0 and q[(i + 1) % n] > 0:
+                assert abs(q[i] - q[(i + 1) % n]) <= 50 + 1e-6
+        assert sum(q) == pytest.approx(gp.group.ppfd * gp.group.photoperiod_hours, rel=1e-9)

@@ -27,7 +27,7 @@ The scheduler builds a 24 hour plan (23 or 25 hours on DST change days) for ever
 * **Staff illumination**: during shifts at least `min_lit_groups` zones stay on. Where the cheapest plan would leave the room too dark, the scheduler adds light where it costs the least.
 * **Full photoperiod**: each group receives its target photoperiod, using the fewest slots that achieve it, so negative prices never cause extra light.
 * **PPFD or DLI per zone**: give `ppfd` or `dli` (converted to the average PPFD over the photoperiod, DLI = PPFD × h × 0.0036) plus `area_m2`; power follows from LED efficacy.
-* **Price-following PPFD (optional)**: with `intensity_mode: dimming` each zone keeps its photoperiod and its DLI, but its PPFD moves within `[ppfd_min, ppfd_max]`: up in the cheapest lit hours, down in the expensive ones. Power is linear in PPFD, so for a given on/off pattern filling the cheapest hours first is the exact optimum of the underlying linear program.
+* **Price-following PPFD (optional)**: with `intensity_mode: dimming` each zone keeps its photoperiod and its DLI, but its PPFD moves within `[ppfd_min, ppfd_max]`: up in the cheapest lit hours, down in the expensive ones. With `ppfd_ramp_per_hour` (100 in the example) the PPFD changes gradually, by at most that much from one lit hour to the next, instead of jumping between minimum and maximum. Power is linear in PPFD, so the profile is the exact optimum of a small linear program for the given on/off pattern (greedy fill without a ramp limit, a deterministic simplex with one). The ramp limit costs little: 8.3% instead of 8.6% below the best fixed schedule.
 * **Light targets, not wattage**: each group is described by its target PPFD and canopy area. Electrical power follows from the fixture efficacy (µmol/J) and the share of photons reaching the canopy, and the daily light integral (DLI = PPFD × photoperiod) is unchanged by the scheduler: it moves light in time, it never removes it.
 * **Switching buffers**: relays switch `switch_buffer_minutes` after an hour boundary when turning on and before it when turning off, so a drifting controller clock never draws power in the neighbouring, more expensive hour. The optimizer counts the minutes this costs; `photoperiod_tolerance_minutes` sets how much of that shortfall is acceptable instead of buying an extra hour.
 
@@ -49,16 +49,16 @@ Every plan delivers the same photoperiod and DLI per zone. Percentages are relat
 
 | Fixed baseline, lights on | Fixed cost | Price-aware, fixed PPFD | Price-aware + dimming |
 |---|---:|---:|---:|
-| 06:00 (on through the evening peak) | EUR 1747.75 | EUR 1450.66 (**17.0%** lower) | EUR 1306.29 (**25.3%** lower) |
-| 00:00 | EUR 1514.58 | EUR 1450.66 (**4.2%**) | EUR 1306.29 (**13.8%**) |
-| 22:00 | EUR 1458.83 | EUR 1450.66 (**0.6%**) | EUR 1306.29 (**10.5%**) |
-| 19:00, the cheapest fixed start in hindsight | EUR 1429.86 | EUR 1450.66 (1.5% *higher*) | EUR 1306.29 (**8.6%**) |
+| 06:00 (on through the evening peak) | EUR 1747.75 | EUR 1450.66 (**17.0%** lower) | EUR 1311.37 (**25.0%** lower) |
+| 00:00 | EUR 1514.58 | EUR 1450.66 (**4.2%**) | EUR 1311.37 (**13.4%**) |
+| 22:00 | EUR 1458.83 | EUR 1450.66 (**0.6%**) | EUR 1311.37 (**10.1%**) |
+| 19:00, the cheapest fixed start in hindsight | EUR 1429.86 | EUR 1450.66 (1.5% *higher*) | EUR 1311.37 (**8.3%**) |
 
 What this says, honestly:
 
 * **The baseline matters more than the optimizer.** Against a daytime schedule most of the on/off saving comes from moving the night onto the evening peak. Against the best fixed schedule in hindsight, on/off shifting alone does not save money with continuous light: it costs 1.5% more. Without the staff requirement the two cost the same (0.06% apart); the gap is the price of keeping two zones lit while people work, which the hindsight schedule ignores.
-* **Dimming is where the robust gain is.** Moving PPFD within the lit hours uses the price spread inside the day, and saves 8.6% even against the best fixed schedule, at the same photoperiod and DLI. This assumes power scales linearly with PPFD at constant efficacy; LED efficacy usually rises slightly at lower drive current, which would favour dimming further.
-* **Splitting the light period would add a little.** Allowing up to three light blocks per zone (`max_light_blocks: 3`) lowers the fixed-PPFD plan to EUR 1406.06 and the dimming plan to EUR 1273.30 (27.1% below the 06:00 schedule). The example keeps continuous light, which is the more common practice for lettuce.
+* **Dimming is where the robust gain is.** Moving PPFD within the lit hours, with at most 100 µmol/m²/s change per hour, uses the price spread inside the day, and saves 8.3% even against the best fixed schedule, at the same photoperiod and DLI. This assumes power scales linearly with PPFD at constant efficacy; LED efficacy usually rises slightly at lower drive current, which would favour dimming further.
+* **Splitting the light period would add a little.** Allowing up to three light blocks per zone (`max_light_blocks: 3`) lowers the fixed-PPFD plan to EUR 1406.06 and the dimming plan to EUR 1277.37 (26.9% below the 06:00 schedule). The example keeps continuous light, which is the more common practice for lettuce.
 * Savings are largest on volatile days (up to 81% on 25 December 2025) and small on flat ones; on the example day below the on/off plan is only 1.7% cheaper than the 06:00 schedule.
 
 ## Quick start

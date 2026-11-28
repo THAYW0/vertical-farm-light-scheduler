@@ -23,6 +23,7 @@ schedule:
   blackout_shift_margin_minutes: 60
   baseline_lights_on: "06:00"     # fixed schedule used for the cost comparison
   intensity_mode: fixed      # fixed PPFD, or dimming: PPFD follows price within [ppfd_min, ppfd_max]
+  ppfd_ramp_per_hour: 100    # dimming: PPFD changes by at most this much from one lit hour to the next
 
 staff:
   shifts:

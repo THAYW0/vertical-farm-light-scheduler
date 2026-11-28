@@ -82,6 +82,7 @@ class ScheduleSettings:
     photoperiod_tolerance_minutes: int = 0
     blackout_selection: str = "max_price"  # "max_price" (as described) or "exact"
     intensity_mode: str = "fixed"  # "fixed" PPFD, or "dimming": PPFD follows price within [ppfd_min, ppfd_max]
+    ppfd_ramp_per_hour: float | None = None  # dimming: largest PPFD change between lit hours (umol m-2 s-1 per h)
     blackout_shift_margin_minutes: int = 0
     baseline_lights_on: time = time(6, 0)
 
@@ -138,6 +139,8 @@ class Config:
             raise ConfigError("schedule.blackout_selection must be 'max_price' or 'exact'")
         if s.intensity_mode not in ("fixed", "dimming"):
             raise ConfigError("schedule.intensity_mode must be 'fixed' or 'dimming'")
+        if s.ppfd_ramp_per_hour is not None and s.ppfd_ramp_per_hour <= 0:
+            raise ConfigError("schedule.ppfd_ramp_per_hour must be > 0 (or left out for no limit)")
         if not self.groups:
             raise ConfigError("at least one lighting group is required")
         if s.intensity_mode == "dimming":

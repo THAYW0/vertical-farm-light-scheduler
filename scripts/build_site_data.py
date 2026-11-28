@@ -38,6 +38,7 @@ def config_to_js(cfg) -> dict:
             "photoperiod_tolerance_minutes": s.photoperiod_tolerance_minutes,
             "blackout_selection": s.blackout_selection,
             "intensity_mode": s.intensity_mode,
+            "ppfd_ramp_per_hour": s.ppfd_ramp_per_hour,
             "blackout_shift_margin_minutes": s.blackout_shift_margin_minutes,
             "baseline_lights_on": f"{s.baseline_lights_on:%H:%M}",
         },

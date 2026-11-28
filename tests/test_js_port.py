@@ -53,6 +53,7 @@ def _cases():
                 "max_light_blocks": rng.choice([2, 3]),
                 "blackout_selection": "exact" if k % 5 == 0 else "max_price",
                 "intensity_mode": "dimming" if k % 4 == 0 else "fixed",
+                "ppfd_ramp_per_hour": rng.choice([None, 20, 50, 100]),
             },
             "staff": {"shifts": [{"start": start, "end": end}], "min_lit_groups": rng.choice([1, 2])},
             "groups": [

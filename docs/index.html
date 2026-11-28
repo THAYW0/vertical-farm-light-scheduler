@@ -151,6 +151,8 @@ small.help { display: block; font-size: 11px; font-weight: 400; color: var(--tex
 .gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
 th.c, td.c { text-align: center; }
 .gtable .dim { display: none; }
+.planner .dimonly { display: none; }
+.planner.dimming .dimonly { display: flex; }
 .planner.dimming .gtable .dim { display: table-cell; }
 .dimnote { display: none !important; color: var(--text-3); }
 .explorer:has(.planner.dimming) .dimnote { display: inline-flex !important; }
@@ -315,6 +317,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           <label>PPFD mode
             <select id="inMode"><option value="fixed">Fixed PPFD</option><option value="dimming">Follow price (dimming)</option></select><small class="help">Dimming: brighter when cheap, dimmer when expensive, same DLI</small>
           </label>
+          <label class="dimonly">Max PPFD change per hour<input type="number" id="inRamp" min="0" max="2000" step="10" placeholder="no limit"><small class="help">Light rises and falls gradually, e.g. 100 means 150 to 250 takes one hour</small></label>
           <label>Light period per zone
             <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select><small class="help">Continuous: one unbroken light period per zone</small>
           </label>
@@ -327,7 +330,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
           </div>
         </details>
         <div class="prow">
-          <details class="more"><summary>How the numbers are calculated</summary><p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p></details>
+          <details class="more"><summary>How the numbers are calculated</summary><p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. The max change per hour keeps transitions gradual; the profile is the cheapest one that respects all limits (an exact linear program). Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p></details>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -356,7 +359,7 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       </div>
       <div class="ppfdbox" id="ppfdBox" hidden>
         <h3>Light intensity through the day</h3>
-        <p class="step-sub0">PPFD per zone in the price-aware plan: higher when electricity is cheap, lower when it is expensive. Dashed lines are each zone's average target, so the DLI stays the same.</p>
+        <p class="step-sub0">PPFD per zone in the price-aware plan: higher when electricity is cheap, lower when it is expensive, changing by at most the set amount per hour. Dashed lines are each zone's average target, so the DLI stays the same.</p>
         <div class="chart-wrap" id="ppfdWrap"><svg class="chart" id="ppfdChart" role="img" aria-label="PPFD per zone through the day"></svg></div>
         <div class="legend" id="ppfdLegend"></div>
       </div>
@@ -477,8 +480,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=15"></script>
-<script src="lightshift.js?v=15"></script>
+<script src="site-data.js?v=16"></script>
+<script src="lightshift.js?v=16"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -525,6 +528,7 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inFixedOn").value = cfg.schedule.baseline_lights_on;
     $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
     $("inMode").value = cfg.schedule.intensity_mode || "fixed";
+    $("inRamp").value = cfg.schedule.ppfd_ramp_per_hour ?? "";
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
       <td><input type="text" class="zname" data-i="${i}" data-k="name" maxlength="24" value="${esc(g.name)}" aria-label="Zone ${i + 1} name"></td>
       <td class="r"><input type="number" data-i="${i}" data-k="photoperiod_hours" min="1" max="20" step="1" value="${g.photoperiod_hours}" aria-label="${esc(g.name)} photoperiod in hours"></td>
@@ -546,6 +550,8 @@ lightshift plan --source entsoe --sync firebase</pre>
     cfg.schedule.baseline_lights_on = ($("inFixedOn").value || "06:00").slice(0, 2) + ":00";
     cfg.lighting.led_efficacy_umol_per_j = parseFloat($("inEff").value);
     cfg.schedule.intensity_mode = $("inMode").value;
+    const ramp = parseFloat($("inRamp").value);
+    cfg.schedule.ppfd_ramp_per_hour = ramp > 0 ? ramp : null;
     $("planner").classList.toggle("dimming", cfg.schedule.intensity_mode === "dimming");
 
     document.querySelectorAll("#gRows input").forEach((el) => {
