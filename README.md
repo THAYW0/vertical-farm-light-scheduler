@@ -170,9 +170,9 @@ A typical deployment runs `lightshift plan --source entsoe --sync firebase` once
 
 ```
 src/lightshift/
-  prices.py      ENTSO-E and hvakosterstrommen clients, CSV, resampling, DST-aware day slicing
+  prices.py      ENTSO-E, hvakosterstrommen, energy-charts and EPİAŞ clients, CSV, resampling, DST-aware day slicing
   optimizer.py   exact single-group DP (blocks, gaps, buffers, forced slots)
-  scheduler.py   stage 1 blackout, stage 2 shedding, staff repair, fixed baseline
+  scheduler.py   stage 1 blackout, stage 2 shedding, staff repair, dimming LP, fixed baseline
   export.py      JSON document and relay events
   sync.py        Firebase and in-memory sinks
   backtest.py    day-by-day comparison with the fixed schedule
@@ -187,7 +187,7 @@ tests/           pytest suite, including DP vs brute force
 ## Limitations and next steps
 
 * Each day is planned on its own as a periodic 24 h pattern. The blackout and all constraints hold within every calendar day; the seam between two consecutive plans at midnight is not co-optimized.
-* Lighting is on/off. Dimming (shifting part of the daily light integral rather than whole hours) is a natural extension of the same DP with power levels as states.
+* Dimming assumes power is linear in PPFD at constant efficacy. Real drivers are slightly more efficient at lower current, which would favour dimming further, but this is not modelled.
 * HVAC load moves with lighting (less heat when lights are off). Coupling the schedule with climate control, especially temperature and VPD at rack level, is where I would take this next.
 * Grid tariffs and capacity charges are not modelled yet; only the spot price is.
 
