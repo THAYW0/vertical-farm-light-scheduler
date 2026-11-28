@@ -127,7 +127,9 @@ h2 { font-size: clamp(24px, 3.2vw, 32px); letter-spacing: -0.02em; line-height: 
 .planner input:focus, .planner select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .gtable td, .gtable th { padding: 6px 8px; }
 .gtable { min-width: 640px; }
-.gtable th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.gtable th { text-transform: none; letter-spacing: 0; font-size: 12px; vertical-align: bottom; }
+small.help { display: block; font-size: 11px; font-weight: 400; color: var(--text-3); line-height: 1.3; }
+.gtable th small.help { margin-top: 2px; }
 .gtable td.calc { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .gtable input[type=number] { max-width: 92px; text-align: right; margin-left: auto; display: block; }
 .gtable input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--lit-priority); }
@@ -265,31 +267,29 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
       </div>
       <form class="planner" id="planner" autocomplete="off" onsubmit="return false">
         <div class="pgrid">
-          <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"></label>
-          <label>Shift end<input type="time" id="inShiftEnd" step="3600" value="15:00"></label>
-          <label>Zones lit during shift<input type="number" id="inMinLit" min="0" max="10" step="1" value="2"></label>
+          <label>Shift start<input type="time" id="inShiftStart" step="3600" value="07:00"><small class="help">When staff start work</small></label>
+          <label>Shift end<input type="time" id="inShiftEnd" step="3600" value="15:00"><small class="help">Same as start: no shift</small></label>
+          <label>Zones lit during shift<input type="number" id="inMinLit" min="0" max="10" step="1" value="2"><small class="help">Minimum lit zones so staff can work</small></label>
           <label>Room-wide dark period
-            <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+            <select id="inDark"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><small class="help">Hours all zones are dark together, placed on the priciest hours outside the shift</small>
           </label>
           <label>Light period per zone
-            <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select>
+            <select id="inBlocks"><option value="1" selected>Continuous (one block per day)</option><option value="3">Split allowed (up to 3 blocks)</option></select><small class="help">Continuous: one unbroken light period per zone</small>
           </label>
-          <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"></label>
-          <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"></label>
+          <label>Fixed schedule lights on<input type="time" id="inFixedOn" step="3600" value="06:00"><small class="help">Start time of the fixed schedule used for comparison</small></label>
+          <label>LED efficacy (µmol/J)<input type="number" id="inEff" min="0.5" max="5" step="0.1" value="2.8"><small class="help">Fixture output per watt, sets power</small></label>
           <label>PPFD mode
-            <select id="inMode"><option value="fixed">Fixed PPFD</option><option value="dimming">Follow price (dimming)</option></select>
+            <select id="inMode"><option value="fixed">Fixed PPFD</option><option value="dimming">Follow price (dimming)</option></select><small class="help">Dimming: brighter when cheap, dimmer when expensive, same DLI</small>
           </label>
-          <label>Target PPFD, all zones (µmol/m²/s)<input type="number" id="inPpfd" min="10" max="2000" step="10" placeholder="per zone below"></label>
-          <label>or target DLI, all zones (mol/m²/d)<input type="number" id="inDli" min="0.5" max="80" step="0.5" placeholder="per zone below"></label>
         </div>
         <div class="tablewrap">
           <table class="gtable">
-            <thead><tr><th>Zone</th><th class="r">Light (h/day)</th><th class="r">PPFD (µmol/m²/s)</th><th class="r dim">Min PPFD</th><th class="r dim">Max PPFD</th><th class="r">Area (m²)</th><th class="r">DLI (mol/m²/d)</th><th class="r">Power (kW)</th><th class="c">Priority</th></tr></thead>
+            <thead><tr><th class="">Zone<small class="help">Separately switched area</small></th><th class="r">Light (h/day)<small class="help">Photoperiod</small></th><th class="r">PPFD (µmol/m²/s)<small class="help">Light intensity; average when dimming</small></th><th class="r dim">Min PPFD<small class="help">Dimming floor</small></th><th class="r dim">Max PPFD<small class="help">Dimming ceiling</small></th><th class="r">Area (m²)<small class="help">Canopy area</small></th><th class="r">DLI (mol/m²/d)<small class="help">Daily light; linked to PPFD</small></th><th class="r">Power (kW)<small class="help">Calculated</small></th><th class="c">Priority<small class="help">Never split</small></th></tr></thead>
             <tbody id="gRows"></tbody>
           </table>
         </div>
         <div class="prow">
-          <p class="hint">Target PPFD or target DLI sets every zone at once (and a 60 to 140% dimming range); edit a zone to override it. PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p>
+          <p class="hint">PPFD and DLI are linked per zone: enter either one and the other follows, with PPFD as the average over the lit hours (in dimming mode the hourly PPFD varies around it, the DLI stays the same). In dimming mode each zone keeps its photoperiod and DLI, but runs brighter in cheap hours and dimmer in expensive ones, within its min and max PPFD. Power = PPFD × area ÷ (efficacy × 0.9), assuming 90% of emitted photons reach the canopy. DLI = PPFD × photoperiod × 0.0036; the scheduler moves light in time but never changes it. Set shift start equal to shift end for no shift. Continuous light gives each zone one unbroken light period per day; priority zones are never split.</p>
           <button type="button" class="btn small" id="resetBtn">Reset to example</button>
         </div>
         <div class="err" id="err" role="alert" hidden></div>
@@ -396,6 +396,7 @@ lightshift plan --source entsoe --sync firebase</pre>
       <h2>About</h2>
       <p>I'm Yasar Ates. I hold an MSc in Biosystems Engineering from Wageningen University &amp; Research, and I work as a Product Engineer at the Jan IngenHousz Institute, where I develop a low-cost gas analyzer.</p>
       <p>During my MSc I did my internship at GROWY, a vertical farming company. My project there was on how temperature and VPD are distributed across the growing levels. Working on the climate side made me look at lighting as well: it is the largest energy load, and when it runs decides both the bill and the heat the climate system has to handle. Price-aware lighting stayed on my list after the internship, and I built lightshift independently afterwards.</p>
+      <p>It started as local Python scripts for my own experiments. I cleaned them up into a tested package with this page and published it as a public repository, so anyone can use it, check the method or build on it.</p>
       <p>The two-stage structure, a synchronized blackout followed by selective peak shedding, follows the approach GFN R&amp;D AS described publicly for their facility in Northern Norway. I wanted to see how far exact, explainable optimization could take it, and how much of the saving depends on the baseline.</p>
       <p>Feedback from growers and engineers is very welcome: <a href="https://github.com/THAYW0/vertical-farm-light-scheduler/issues">open an issue</a>.</p>
     </div>
@@ -404,8 +405,8 @@ lightshift plan --source entsoe --sync firebase</pre>
       <ul class="next">
         <li><b>Light and climate together.</b> Switching lights shifts heat load, and with it temperature and VPD across the racks. Coupling the schedule with climate control is where I want to take this next.</li>
         <li><b>Grid tariffs.</b> Capacity charges, not only the spot price.</li>
-        <li><b>Dimming.</b> Shift part of the daily light integral instead of whole hours.</li>
-        <li><b>Real history.</b> Backtests on ENTSO-E data per bidding zone.</li>
+        <li><b>Validation in a farm.</b> Run next to a real controller and compare simulated with metered cost.</li>
+        <li><b>More markets.</b> Live prices for more bidding zones.</li>
       </ul>
     </div>
   </div>
@@ -418,8 +419,8 @@ lightshift plan --source entsoe --sync firebase</pre>
   </div>
 </footer>
 
-<script src="site-data.js?v=11"></script>
-<script src="lightshift.js?v=11"></script>
+<script src="site-data.js?v=12"></script>
+<script src="lightshift.js?v=12"></script>
 <script>
 (function () {
   const D = window.SITE_DATA;
@@ -465,7 +466,6 @@ lightshift plan --source entsoe --sync firebase</pre>
     $("inBlocks").value = String(cfg.schedule.max_light_blocks > 1 ? 3 : 1);
     $("inFixedOn").value = cfg.schedule.baseline_lights_on;
     $("inEff").value = cfg.lighting.led_efficacy_umol_per_j;
-    $("inPpfd").value = ""; $("inDli").value = "";
     $("inMode").value = cfg.schedule.intensity_mode || "fixed";
     $("gRows").innerHTML = cfg.groups.map((g, i) => `<tr>
       <td>${esc(g.name)}</td>
@@ -510,7 +510,7 @@ lightshift plan --source entsoe --sync firebase</pre>
   $("planner").addEventListener("change", render);
   // PPFD and DLI are linked: DLI = PPFD × photoperiod × 0.0036, PPFD being the average over the lit hours
   const r10 = (x) => Math.round(x / 10) * 10;
-  function setPpfd(tr, q, range) {
+  function setPpfd(tr, q, range = false) {
     tr.querySelector('[data-k="ppfd"]').value = Math.round(q);
     if (!(q > 0)) return;
     const lo = tr.querySelector('[data-k="ppfd_min"]'), hi = tr.querySelector('[data-k="ppfd_max"]');
@@ -518,25 +518,12 @@ lightshift plan --source entsoe --sync firebase</pre>
     if (range || !(parseFloat(hi.value) >= q)) hi.value = Math.max(r10(q * 1.4), Math.ceil(q));
   }
   const hoursOf = (tr) => parseFloat(tr.querySelector('[data-k="photoperiod_hours"]').value);
-  $("inPpfd").addEventListener("input", () => {
-    const q = parseFloat($("inPpfd").value);
-    if (!(q > 0)) return;
-    $("inDli").value = "";
-    document.querySelectorAll("#gRows tr").forEach((tr) => setPpfd(tr, q, true));
-  });
-  $("inDli").addEventListener("input", () => {
-    const d = parseFloat($("inDli").value);
-    if (!(d > 0)) return;
-    $("inPpfd").value = "";
-    document.querySelectorAll("#gRows tr").forEach((tr) => { const h = hoursOf(tr); if (h > 0) setPpfd(tr, d / (h * 0.0036), true); });
-  });
   $("gRows").addEventListener("input", (e) => {
     const t = e.target, tr = t.closest("tr");
     if (t.dataset.dli !== undefined) {
       const d = parseFloat(t.value), h = hoursOf(tr);
       if (d > 0 && h > 0) setPpfd(tr, d / (h * 0.0036), false);
     }
-    if (t.dataset.k === "ppfd" || t.dataset.dli !== undefined) { $("inPpfd").value = ""; $("inDli").value = ""; }
   });
   $("gRows").addEventListener("change", (e) => {
     if (e.target.dataset.k === "ppfd") { setPpfd(e.target.closest("tr"), parseFloat(e.target.value), false); render(); }
