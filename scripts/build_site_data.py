@@ -81,6 +81,13 @@ ZONES = [
         "csv": "data/live/nl.csv",
         "source": "Day-ahead prices from energy-charts.info (Fraunhofer ISE), CC BY 4.0",
     },
+    {
+        "id": "TR",
+        "name": "Türkiye, TR",
+        "tz": "Europe/Istanbul",
+        "csv": "data/live/tr.csv",
+        "source": "Day-ahead clearing price (PTF) from the EPİAŞ Transparency Platform, in EUR as published",
+    },
 ]
 BACKTEST_CSV = "data/prices_no4_2025-12-01_2026-02-28.csv"
 BACKTEST_LABEL = "NO4, 1 Dec 2025 to 28 Feb 2026, real day-ahead prices"

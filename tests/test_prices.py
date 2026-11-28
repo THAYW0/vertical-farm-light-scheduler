@@ -130,3 +130,47 @@ def test_energy_charts_long_gap_kept_as_nan_when_asked():
     payload = {"unix_seconds": [0, 900, 1800, 2700], "price": [1.0, None, None, 2.0]}
     s = parse_energy_charts(payload, max_gap_slots=1, keep_long_gaps=True)
     assert s.values[0] == 1.0 and math.isnan(s.values[1]) and math.isnan(s.values[2]) and s.values[3] == 2.0
+
+
+def test_parse_epias_mcp_uses_eur_and_utc():
+    from lightshift.prices import parse_epias_mcp
+
+    payload = {
+        "items": [
+            {"date": "2026-11-27T01:00:00+03:00", "hour": "01:00", "price": 2600.0, "priceEur": 52.5},
+            {"date": "2026-11-27T00:00:00+03:00", "hour": "00:00", "price": 2500.0, "priceEur": 50.0},
+        ]
+    }
+    s = parse_epias_mcp(payload)
+    assert s.start.isoformat() == "2026-11-26T21:00:00+00:00"
+    assert s.resolution_minutes == 60 and s.values == (50.0, 52.5)
+
+
+def test_fetch_epias_range_logs_in_and_posts_dates():
+    from datetime import date
+
+    from lightshift.prices import fetch_epias_range
+
+    class Resp:
+        def __init__(self, status, text="", payload=None):
+            self.status_code, self.text, self._p = status, text, payload
+
+        def json(self):
+            return self._p
+
+    class Session:
+        def __init__(self):
+            self.calls = []
+
+        def post(self, url, **kw):
+            self.calls.append((url, kw))
+            if "tickets" in url:
+                return Resp(201, "TGT-123")
+            items = [{"date": f"2026-11-27T{h:02d}:00:00+03:00", "priceEur": float(h)} for h in range(24)]
+            return Resp(200, payload={"items": items})
+
+    sess = Session()
+    s = fetch_epias_range(date(2026, 11, 27), date(2026, 11, 27), "u", "p", session=sess)
+    assert len(s.values) == 24
+    assert sess.calls[1][1]["headers"]["TGT"] == "TGT-123"
+    assert sess.calls[1][1]["json"]["startDate"] == "2026-11-27T00:00:00+03:00"

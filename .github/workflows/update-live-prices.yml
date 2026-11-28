@@ -1,7 +1,8 @@
 name: update-live-prices
 
 # Refreshes the real day-ahead prices shown on the project page: the last 14
-# days, today and tomorrow (once published), for Norway NO4 and the Netherlands.
+# days, today and tomorrow (once published), for Norway NO4, the Netherlands and,
+# when EPIAS_USERNAME / EPIAS_PASSWORD secrets are set, Türkiye.
 on:
   schedule:
     - cron: "0 12 * * *"   # after the day-ahead auction results (~12:45 CET)
@@ -21,6 +22,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    env:
+      EPIAS_USERNAME: ${{ secrets.EPIAS_USERNAME }}
+      EPIAS_PASSWORD: ${{ secrets.EPIAS_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,6 +34,10 @@ jobs:
         run: python scripts/fetch_prices.py --zone NO4 --source hvakosterstrommen --tz Europe/Oslo --days-back 13 --days-ahead 1 --out data/live/no4.csv
       - name: Netherlands NL (energy-charts.info)
         run: python scripts/fetch_prices.py --zone NL --source energy-charts --tz Europe/Amsterdam --days-back 13 --days-ahead 1 --out data/live/nl.csv
+      - name: Türkiye TR (EPİAŞ Transparency Platform, needs a free account)
+        if: env.EPIAS_USERNAME != ''
+        continue-on-error: true
+        run: python scripts/fetch_prices.py --zone TR --source epias --tz Europe/Istanbul --days-back 13 --days-ahead 1 --out data/live/tr.csv
       - name: Build page data
         run: python scripts/build_site_data.py
       - name: Commit

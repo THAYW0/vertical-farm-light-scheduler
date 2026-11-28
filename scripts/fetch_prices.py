@@ -24,6 +24,7 @@ from lightshift.prices import (  # noqa: E402
     fetch_energy_charts,
     fetch_energy_charts_range,
     fetch_entsoe,
+    fetch_epias_range,
     fetch_hvakosterstrommen,
     save_csv,
 )
@@ -51,7 +52,9 @@ def main() -> None:
     ap.add_argument("--start", type=date.fromisoformat)
     ap.add_argument("--end", type=date.fromisoformat, help="inclusive")
     ap.add_argument("--tz", default="Europe/Oslo")
-    ap.add_argument("--source", choices=["hvakosterstrommen", "energy-charts", "entsoe"], default="hvakosterstrommen")
+    ap.add_argument(
+        "--source", choices=["hvakosterstrommen", "energy-charts", "entsoe", "epias"], default="hvakosterstrommen"
+    )
     ap.add_argument("--days-back", type=int, help="instead of --start/--end: today minus N days ...")
     ap.add_argument("--days-ahead", type=int, default=1, help="... to today plus N days (skipped if not published yet)")
     ap.add_argument("--resolution", type=int, default=60, help="resample to this many minutes")
@@ -68,6 +71,8 @@ def main() -> None:
         ap.error("give --start and --end, or --days-back")
 
     bulk = None
+    if args.source == "epias":  # Türkiye, one request for the whole range
+        bulk = fetch_epias_range(args.start, args.end)
     if args.source == "energy-charts":
         for attempt in range(4):
             try:

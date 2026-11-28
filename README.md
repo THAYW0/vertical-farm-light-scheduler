@@ -94,6 +94,10 @@ lightshift plan --source entsoe            # tomorrow, zone from config (default
 # or the keyless hvakosterstrommen.no API (Norwegian zones NO1 to NO5)
 lightshift plan --source hvakosterstrommen --date 2026-01-15
 
+# Türkiye (EPİAŞ Transparency Platform, free account at giris.epias.com.tr; prices in EUR as published)
+export EPIAS_USERNAME=... EPIAS_PASSWORD=...
+python scripts/fetch_prices.py --zone TR --source epias --tz Europe/Istanbul --days-back 13 --out data/live/tr.csv
+
 # download a history for any zone (energy-charts.info covers most of Europe, e.g. NL, DE-LU, BE)
 python scripts/fetch_prices.py --zone NL --source energy-charts --tz Europe/Amsterdam \
     --start 2025-12-01 --end 2026-02-28 --out data/prices_nl.csv

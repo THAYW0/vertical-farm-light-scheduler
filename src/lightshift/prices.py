@@ -20,6 +20,8 @@ import requests
 
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
 ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
+EPIAS_TGT_URL = "https://giris.epias.com.tr/cas/v1/tickets"
+EPIAS_MCP_URL = "https://seffaflik.epias.com.tr/electricity-service/v1/markets/dam/data/mcp"
 HVAKOSTER_URL = "https://www.hvakosterstrommen.no/api/v1/prices/{y}/{m:02d}-{d:02d}_{zone}.json"
 
 # ENTSO-E EIC codes for the Nordic bidding zones most relevant here.
@@ -325,3 +327,66 @@ def fetch_energy_charts(zone: str, day: date, tz: str, session=None) -> PriceSer
     if resp.status_code != 200:
         raise PriceSourceError(f"energy-charts.info HTTP {resp.status_code}")
     return parse_energy_charts(resp.json()).slice_local_day(day, tz)
+
+
+# ---------------------------------------------------------------------- EPİAŞ
+
+
+def parse_epias_mcp(payload: dict) -> PriceSeries:
+    """Parse the EPİAŞ Transparency Platform day-ahead clearing price (PTF) response.
+
+    Uses ``priceEur`` (EUR/MWh as published by EPİAŞ, converted at their daily
+    rate) so the series is comparable with the other markets.
+    """
+    items = payload.get("items") or []
+    rows = []
+    for it in items:
+        if it.get("priceEur") is None or not it.get("date"):
+            continue
+        rows.append((datetime.fromisoformat(it["date"]).astimezone(timezone.utc), float(it["priceEur"])))
+    rows.sort()
+    if len(rows) < 2:
+        raise PriceSourceError("EPİAŞ returned no usable prices")
+    step = rows[1][0] - rows[0][0]
+    for (a, _), (b, _) in zip(rows, rows[1:]):
+        if b - a != step:
+            raise PriceSourceError(f"EPİAŞ prices are not equally spaced near {a.isoformat()}")
+    return PriceSeries(rows[0][0], int(step.total_seconds() // 60), tuple(v for _, v in rows))
+
+
+def epias_ticket(username: str, password: str, session=None) -> str:
+    """Ticket-granting ticket for the EPİAŞ APIs (free account at giris.epias.com.tr)."""
+    http = session or requests
+    resp = http.post(
+        EPIAS_TGT_URL,
+        data={"username": username, "password": password},
+        headers={"Accept": "text/plain"},
+        timeout=30,
+    )
+    if resp.status_code not in (200, 201) or not resp.text.strip():
+        raise PriceSourceError(f"EPİAŞ login failed: HTTP {resp.status_code}")
+    return resp.text.strip()
+
+
+def fetch_epias_range(
+    first: date, last: date, username: str | None = None, password: str | None = None, session=None
+) -> PriceSeries:
+    """Türkiye day-ahead prices (PTF) for ``first``..``last`` (Europe/Istanbul days).
+
+    Credentials come from the arguments or ``EPIAS_USERNAME`` / ``EPIAS_PASSWORD``.
+    """
+    username = username or os.environ.get("EPIAS_USERNAME")
+    password = password or os.environ.get("EPIAS_PASSWORD")
+    if not username or not password:
+        raise PriceSourceError("set EPIAS_USERNAME and EPIAS_PASSWORD (free account at giris.epias.com.tr)")
+    http = session or requests
+    tgt = epias_ticket(username, password, http)
+    tz = ZoneInfo("Europe/Istanbul")
+    body = {
+        "startDate": datetime.combine(first, datetime.min.time(), tz).isoformat(),
+        "endDate": datetime.combine(last, datetime.min.time(), tz).isoformat(),
+    }
+    resp = http.post(EPIAS_MCP_URL, json=body, headers={"TGT": tgt, "Accept": "application/json"}, timeout=60)
+    if resp.status_code != 200:
+        raise PriceSourceError(f"EPİAŞ HTTP {resp.status_code}: {resp.text[:200]}")
+    return parse_epias_mcp(resp.json())
